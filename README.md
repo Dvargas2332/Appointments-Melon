@@ -1,134 +1,263 @@
-# 📅 Appointment — Melon
- 
-[![TypeScript](https://img.shields.io/badge/TypeScript-97%25-blue)](https://www.typescriptlang.org/)
-[![License](https://img.shields.io/badge/Licencia-Propietaria-red)](./LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-iOS%20%7C%20Android-lightgrey)](https://expo.dev)
-[![Backend](https://img.shields.io/badge/Backend-NestJS-red)](https://nestjs.com/)
-[![Database](https://img.shields.io/badge/Database-PostgreSQL-blue)](https://www.postgresql.org/)
- 
-**Melon** es una aplicación móvil moderna para la gestión y reserva de citas, diseñada para conectar negocios y clientes en un solo flujo simple e intuitivo.
- 
-> 📱 **[Ver demo en Expo →](https://expo.dev/preview/update?message=demo+melon&updateRuntimeVersion=0.1.0&createdAt=2026-04-11T20%3A12%3A19.807Z&slug=melon&projectId=7b2a1627-3bee-4a94-af6d-6fc5dcbd58a9&group=152d35c7-ae9e-4d64-9e48-946176f7dbf6)**
- 
-> Escanea el QR con **Expo Go** para probar la app en tu celular.
- 
+# Melon
+
+Agenda de citas para negocios que trabajan con reservas: peluquerías, barberías, spas, clínicas y consultorios. El negocio publica sus servicios y horarios; el cliente reserva en tiempo real desde la app o desde el directorio público, sin llamadas ni mensajes.
+
+Una misma cuenta puede usarse como **cliente** (reservar) o como **negocio** (administrar la agenda).
+
+> Estado actual: prototipo funcional en local, probado con Expo Go. Las limitaciones conocidas están al final.
+
 ---
- 
-## ✨ Características
- 
-- 👤 **Modo dual** — el usuario elige entre modo Cliente o modo Empresa desde la misma app
-- 📆 **Reserva de citas** — flujo simple e intuitivo para agendar y gestionar citas
-- 🏢 **Panel de empresa** — gestión de disponibilidad, clientes y agenda
-- 🔔 **Notificaciones** — recordatorios automáticos de citas
-- 🔐 **Autenticación segura** — OAuth + JWT
- 
+
+## Características
+
+### Cliente
+
+- **Directorio público sin cuenta**: cualquier persona puede ver los locales, su información y sus servicios. Reservar sí requiere iniciar sesión.
+- **Reserva en cuatro pasos**: servicio, día, hora y nota opcional, con disponibilidad calculada en tiempo real.
+- **Mis citas**: próximas y pasadas, filtro por prioridad y cancelación.
+- **Calendario del teléfono**: las citas se crean, actualizan y eliminan como eventos del calendario del dispositivo.
+- **Perfil y notificaciones**: edición de datos, campana con avisos y preferencias de canal (app, correo, SMS).
+
+### Negocio
+
+- **Agenda del día**: confirmar, completar o cancelar citas, con actualización periódica.
+- **Servicios**: nombre, duración y precio; activar o desactivar.
+- **Horario**: reglas por día de la semana y cierres puntuales por fecha.
+- **Datos del negocio**: logo, categoría, dirección, moneda y zona horaria.
+
+### Plataforma
+
+- Sesión con **JWT + refresh token**, contraseñas con **bcrypt**.
+- Validación de entrada con **Zod** y errores 400 consistentes.
+- Reservas sin doble cupo: transacción **serializable** con reintento ante conflictos.
+- Avisos internos para ambas partes: nueva reserva, confirmación y cancelación.
+- Diseño unificado tipo iOS, con paleta verde y componentes compartidos.
+
 ---
- 
-## 🛠️ Stack Tecnológico
- 
+
+## Stack
+
 | Capa | Tecnología |
 |---|---|
-| App Móvil | Expo React Native (TypeScript) |
-| Backend API | NestJS (TypeScript) |
-| Base de datos | PostgreSQL via Prisma |
-| Autenticación | OAuth 2.0 + JWT |
-| Contenedores | Docker + Docker Compose |
-| Arquitectura | Monorepo (npm workspaces) |
- 
+| App | Expo SDK 54 · React Native 0.81 · TypeScript |
+| API | NestJS · TypeScript |
+| Base de datos | PostgreSQL · Prisma 5 |
+| Autenticación | JWT propio · OAuth 2.0 (Google con canje en el servidor) |
+| Calendario | expo-calendar (eventos del dispositivo) |
+| Monorepo | npm workspaces |
+
 ---
- 
-## 📁 Estructura del Monorepo
- 
+
+## Estructura
+
 ```
-Appointment./
+melon-monorepo/
 ├── apps/
-│   └── app/          # Expo React Native — App móvil
+│   └── app/                 # App Expo (cliente y negocio)
+│       ├── src/screens/     # Pantallas y hojas modales
+│       ├── src/components/  # Componentes compartidos
+│       ├── src/api/         # Cliente tipado de la API
+│       └── src/styles/      # Tema y estilos compartidos
 ├── services/
-│   └── api/          # NestJS API + Prisma
-├── docs/             # Documentación
-├── docker-compose.yml
-└── package.json      # Workspace root
+│   └── api/                 # API NestJS
+│       ├── src/modules/     # Controladores y guards
+│       ├── src/services/    # Lógica de negocio
+│       ├── prisma/          # Esquema y migraciones
+│       └── nginx/legal/     # Términos y privacidad
+├── docs/                    # Arquitectura
+└── package.json             # Workspace raíz
 ```
- 
+
 ---
- 
-## ⚙️ Requisitos
- 
-- Node.js 20+
-- npm 10+ (workspaces)
-- PostgreSQL (local vía Docker, o Supabase/RDS)
- 
+
+## Requisitos
+
+- Node.js 20 o superior
+- npm 10 o superior
+- PostgreSQL 14 o superior (local o Supabase)
+- Expo Go en el teléfono para probar la app
+
 ---
- 
-## 🚀 Inicio rápido (local)
- 
-**1. Instalar dependencias:**
+
+## Puesta en marcha
+
+### 1. Dependencias
+
 ```bash
 npm install
 ```
- 
-**2. Levantar Postgres local:**
+
+### 2. Base de datos local
+
+Si no tienes PostgreSQL instalado, puedes levantarlo con Docker:
+
 ```bash
-docker compose up -d db
+docker run --name melon-db \
+  -e POSTGRES_USER=melon \
+  -e POSTGRES_PASSWORD=melon_dev_password \
+  -e POSTGRES_DB=melon_db \
+  -p 5432:5432 -d postgres:16
 ```
- 
-**3. Configurar variables de entorno:**
+
+### 3. Variables de entorno
+
 ```bash
 cp services/api/.env.example services/api/.env
 ```
- 
-Para OAuth en la app móvil, crea un archivo `.env` en la raíz:
+
+Como mínimo, completa en `services/api/.env`:
+
 ```env
-EXPO_PUBLIC_API_BASE_URL=http://localhost:3000
-EXPO_PUBLIC_OAUTH_ISSUER=your-oauth-provider-url
-EXPO_PUBLIC_OAUTH_CLIENT_ID=your-client-id
-EXPO_PUBLIC_OAUTH_AUDIENCE=your-api-audience
-EXPO_PUBLIC_OAUTH_EXCHANGE_URL=http://localhost:3000/auth/oauth/exchange
+DATABASE_URL="postgresql://melon:melon_dev_password@localhost:5432/melon_db?schema=public"
+JWT_SECRET="una-cadena-larga-y-aleatoria"
+CORS_ORIGINS="http://localhost:8081"
 ```
- 
-**4. Migrar base de datos:**
+
+### 4. Esquema y migraciones
+
 ```bash
+npm run prisma:generate
 npm run prisma:migrate
 ```
- 
-**5. Correr el backend:**
+
+### 5. API
+
 ```bash
 npm run api:dev
 ```
- 
-**6. Correr la app móvil:**
+
+La API queda en `http://localhost:3000` y expone `GET /health`.
+
+### 6. App
+
+Crea `apps/app/.env` con la URL de la API:
+
+```env
+EXPO_PUBLIC_API_BASE_URL=http://localhost:3000
+```
+
 ```bash
 npm run app:dev
 ```
- 
+
+Para probar en el teléfono con Expo Go, usa la IP de tu PC en la red local, no `localhost`:
+
+```env
+EXPO_PUBLIC_API_BASE_URL=http://192.168.1.50:3000
+```
+
+La API debe escuchar en `0.0.0.0` y el teléfono estar en la misma red Wi-Fi. Después escanea el QR de Expo Go.
+
 ---
- 
-## 🌐 Deploy
- 
-**Backend (API):**
-- Desplegado en Fly.io
-- Base de datos en PostgreSQL (Supabase/RDS)
-- Ajustar `DATABASE_URL` y secretos en las variables de entorno
- 
-**App Móvil:**
-- Publicada en Expo — disponible vía QR con Expo Go
-- Build nativo con EAS para distribución en App Store / Google Play
- 
+
+## Inicio de sesión con Google
+
+El canje del código se hace en la API, de modo que el `client_secret` nunca viaja en la app.
+
+**API** (`services/api/.env`):
+
+```env
+OAUTH_GOOGLE_CLIENT_ID=""
+OAUTH_GOOGLE_CLIENT_SECRET=""
+```
+
+**App** (`apps/app/.env`):
+
+```env
+EXPO_PUBLIC_OAUTH_GOOGLE_CLIENT_ID=""
+```
+
+En Google Cloud Console, el cliente OAuth debe ser de tipo **Aplicación web** y tener como URI de redirección:
+
+```
+http://localhost:8081/oauth
+```
+
+Apple, Facebook y X requieren además el intercambio del código en el servidor y un development build; todavía no están conectados.
+
 ---
- 
-## 👨‍💻 Autor
- 
+
+## Scripts
+
+Desde la raíz del monorepo:
+
+| Comando | Descripción |
+|---|---|
+| `npm run api:dev` | API en modo desarrollo |
+| `npm run api:build` | Compila la API |
+| `npm run api:start` | API compilada en producción |
+| `npm run app:dev` | Servidor de Expo |
+| `npm run app:android` | Abre la app en Android |
+| `npm run app:ios` | Abre la app en iOS |
+| `npm run prisma:generate` | Genera el cliente de Prisma |
+| `npm run prisma:migrate` | Aplica migraciones |
+| `npm run typecheck` | Typecheck de todos los workspaces |
+| `npm run lint` | Lint de todos los workspaces |
+
+---
+
+## Pruebas
+
+```bash
+# Pruebas unitarias de la API
+npm --workspace services/api test
+
+# Typecheck de app y API
+npm run typecheck
+```
+
+El script `services/api/scripts/smoke-local.js` recorre el flujo completo contra una API local: registro, negocio, servicios, disponibilidad, reserva, confirmación y cancelación.
+
+---
+
+## Estado del proyecto
+
+Lo que ya funciona de punta a punta en local:
+
+- Directorio público, reserva, panel del negocio, agenda, servicios y horarios.
+- Notificaciones dentro de la app y preferencias guardadas por usuario.
+- Sincronización con el calendario del teléfono.
+- Inicio de sesión con correo y contraseña; Google listo a falta de las credenciales.
+
+Pendiente:
+
+- **Correo y SMS**: la preferencia se guarda, pero el envío requiere conectar un proveedor (SMTP/Resend y Twilio). Las notificaciones push necesitan un development build.
+- **Apple, Facebook y X**: falta el canje del código en el servidor y, en Apple, la cuenta de desarrollador.
+- **Publicación**: builds de tienda pendientes; el plan es Android primero y alojamiento en AWS.
+- **Logos**: hoy se guardan como data URI en la base; conviene moverlos a almacenamiento de objetos.
+
+---
+
+## Seguridad
+
+- Los secretos viven en `.env`, fuera del control de versiones.
+- Las contraseñas se almacenan con bcrypt; nunca se devuelven en las respuestas.
+- Las reservas se validan dentro de una transacción serializable para evitar dobles cupos.
+- Los endpoints de negocio verifican la propiedad del recurso.
+- La app no contiene secretos de proveedores: solo identificadores públicos.
+
+---
+
+## Documentación
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): capas, entidades y flujo de una reserva.
+
+---
+
+## Autor
+
 **Diego Alonso Vargas Almengor**
+
 - GitHub: [@Dvargas2332](https://github.com/Dvargas2332)
 - LinkedIn: [Diego Vargas](https://www.linkedin.com/in/diego-vargas-almengor-5ba024240/)
-- Email: vargas.almengor@gmail.com
- 
+- Correo: vargas.almengor@gmail.com
+
 ---
- 
-## 📄 Licencia — Propietaria
- 
-**© 2025-2026 Diego Alonso Vargas Almengor. Todos los derechos reservados.**
- 
-El código de este repositorio es propietario. No se concede licencia para usar, copiar, modificar ni distribuir sin consentimiento escrito del titular. Para usos comerciales o cualquier redistribución se requiere un acuerdo previo y por escrito.
- 
-Ver archivo [LICENSE](./LICENSE) para los términos completos.
+
+## Licencia
+
+Propietaria. **© 2025-2026 Diego Alonso Vargas Almengor. Todos los derechos reservados.**
+
+No se concede permiso para usar, copiar, modificar ni distribuir este código sin autorización escrita. Para usos comerciales se requiere un acuerdo previo.
+
+Consulta [`LICENSE`](LICENSE) para los términos completos.
