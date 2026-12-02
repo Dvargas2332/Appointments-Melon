@@ -86,13 +86,19 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
     try {
       const normalizedEmail = email.trim().toLowerCase();
       if (kind === "client") {
-        await api.users.registerClient({ name: name.trim(), email: normalizedEmail, password });
+        await api.users.registerClient({
+          name: name.trim(),
+          email: normalizedEmail,
+          password,
+          acceptedTerms: true,
+        });
       } else {
         await api.users.registerBusiness({
           name: businessName.trim(),
           email: normalizedEmail,
           password,
           role: "BUSINESS_OWNER",
+          acceptedTerms: true,
         });
       }
       await login(normalizedEmail, password, kind!);
@@ -165,7 +171,16 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
                   <Pressable
                     key={provider.key}
                     style={[styles.socialCircle, { borderColor: provider.color }]}
-                    onPress={() => onSocialLogin(provider.key)}
+                    onPress={() => {
+                      if (!termsAccepted) {
+                        notify(
+                          "Términos requeridos",
+                          "Debes aceptar los Términos y Condiciones para continuar.",
+                        );
+                        return;
+                      }
+                      onSocialLogin(provider.key);
+                    }}
                     accessibilityRole="button"
                     accessibilityLabel={`Continuar con ${provider.label}`}
                   >

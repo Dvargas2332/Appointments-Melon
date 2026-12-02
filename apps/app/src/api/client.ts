@@ -195,6 +195,7 @@ export const api = {
       kind?: string;
       email?: string;
       name?: string;
+      acceptedTerms?: boolean;
     }) =>
       request<{ token: string; refreshToken: string; user: Me }>("/auth/oauth/exchange", {
         method: "POST",
@@ -206,6 +207,7 @@ export const api = {
       redirectUri: string;
       codeVerifier?: string;
       kind?: string;
+      acceptedTerms?: boolean;
     }) =>
       request<{ token: string; refreshToken: string; user: Me }>("/auth/oauth/code", {
         method: "POST",
@@ -222,10 +224,19 @@ export const api = {
         token,
         body: { password, reason, comment },
       }),
-    registerClient: (data: { name: string; email: string; password: string }) =>
-      request("/users/client", { method: "POST", body: data }),
-    registerBusiness: (data: { name: string; email: string; password: string; role?: string }) =>
-      request("/users/business", { method: "POST", body: data }),
+    registerClient: (data: {
+      name: string;
+      email: string;
+      password: string;
+      acceptedTerms: boolean;
+    }) => request("/users/client", { method: "POST", body: data }),
+    registerBusiness: (data: {
+      name: string;
+      email: string;
+      password: string;
+      role?: string;
+      acceptedTerms: boolean;
+    }) => request("/users/business", { method: "POST", body: data }),
     activities: (token: string) => request<unknown[]>("/users/activities", { token }),
     createActivity: (token: string, data: Record<string, unknown>) =>
       request("/users/activities", { method: "POST", token, body: data }),

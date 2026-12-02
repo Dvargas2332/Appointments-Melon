@@ -14,6 +14,9 @@ const clientSchema = z.object({
   email: z.string().email(),
   password: passwordSchema,
   phone: z.string().optional(),
+  acceptedTerms: z.literal(true, {
+    errorMap: () => ({ message: "Debes aceptar los términos y la política de privacidad" }),
+  }),
 });
 
 const businessUserSchema = z.object({
@@ -22,6 +25,9 @@ const businessUserSchema = z.object({
   password: passwordSchema,
   phone: z.string().optional(),
   role: z.enum(["BUSINESS_OWNER", "STAFF"]).default("BUSINESS_OWNER"),
+  acceptedTerms: z.literal(true, {
+    errorMap: () => ({ message: "Debes aceptar los términos y la política de privacidad" }),
+  }),
 });
 
 const emptyToNull = (value: unknown) => (value === "" ? null : value);

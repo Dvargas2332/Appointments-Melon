@@ -77,6 +77,7 @@ type CreateClientInput = {
   email: string;
   password: string;
   phone?: string | null;
+  acceptedTerms?: boolean;
 };
 
 type CreateBusinessUserInput = {
@@ -85,6 +86,7 @@ type CreateBusinessUserInput = {
   password: string;
   phone?: string | null;
   role?: UserRole;
+  acceptedTerms?: boolean;
 };
 
 type UpdateProfileInput = {
@@ -178,6 +180,7 @@ export class BookingService {
           email: input.email,
           password: hashed,
           phone: input.phone,
+          termsAcceptedAt: input.acceptedTerms ? new Date() : null,
         },
         select: PUBLIC_CLIENT_SELECT,
       });
@@ -197,6 +200,7 @@ export class BookingService {
           password: hashed,
           phone: input.phone,
           role: input.role ?? UserRole.BUSINESS_OWNER,
+          termsAcceptedAt: input.acceptedTerms ? new Date() : null,
         },
         select: PUBLIC_BUSINESS_USER_SELECT,
       });

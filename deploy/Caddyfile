@@ -1,0 +1,22 @@
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Términos, privacidad y eliminación de cuenta.
+	handle /legal/* {
+		root * /srv
+		try_files {path} {path}.html
+		file_server
+	}
+
+	# Todo lo demás va a la API.
+	handle {
+		reverse_proxy api:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+}

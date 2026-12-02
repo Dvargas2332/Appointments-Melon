@@ -40,6 +40,7 @@ model UserBusiness {
   notifyApp  Boolean  @default(true)
   notifyEmail Boolean @default(true)
   notifySms  Boolean  @default(false)
+  termsAcceptedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -62,6 +63,7 @@ model UserClient {
   notifyApp  Boolean  @default(true)
   notifyEmail Boolean @default(true)
   notifySms  Boolean  @default(false)
+  termsAcceptedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

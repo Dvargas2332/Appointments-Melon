@@ -1,0 +1,15 @@
+.git
+.github
+**/node_modules
+**/dist
+**/.expo
+**/.env
+**/.env.*
+**/*.log
+SIN
+docs
+
+# La app móvil no participa del build de la API; solo se necesita su
+# package.json para que npm resuelva el workspace.
+apps/app/**
+!apps/app/package.json

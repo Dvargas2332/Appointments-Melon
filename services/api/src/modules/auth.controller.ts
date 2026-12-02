@@ -16,6 +16,7 @@ const oauthExchangeSchema = z.object({
   kind: z.enum(["client", "business"]).optional(),
   email: z.string().email().optional(),
   name: z.string().min(1).optional(),
+  acceptedTerms: z.boolean().optional(),
 });
 
 const oauthCodeSchema = z.object({
@@ -24,6 +25,7 @@ const oauthCodeSchema = z.object({
   redirectUri: z.string().url(),
   codeVerifier: z.string().min(1).optional(),
   kind: z.enum(["client", "business"]).optional(),
+  acceptedTerms: z.boolean().optional(),
 });
 
 const forgotPasswordSchema = z.object({

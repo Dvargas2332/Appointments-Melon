@@ -19,6 +19,7 @@ type OAuthExchangeInput = {
   kind?: "client" | "business";
   email?: string;
   name?: string;
+  acceptedTerms?: boolean;
 };
 
 type ProviderKey = "kazehana" | "google" | "apple" | "line" | "x" | "facebook";
@@ -118,6 +119,7 @@ export class AuthService {
       email,
       name,
       requestedKind: input.kind,
+      acceptedTerms: input.acceptedTerms,
     });
 
     return this.sessionForResolvedUser(resolved);
@@ -133,6 +135,7 @@ export class AuthService {
     redirectUri: string;
     codeVerifier?: string;
     kind?: "client" | "business";
+    acceptedTerms?: boolean;
   }) {
     if (input.provider !== "google") {
       throw new BadRequestException(
@@ -182,6 +185,7 @@ export class AuthService {
       email,
       name,
       requestedKind: input.kind,
+      acceptedTerms: input.acceptedTerms,
     });
     return this.sessionForResolvedUser(resolved);
   }
@@ -275,6 +279,7 @@ export class AuthService {
     email: string;
     name?: string;
     requestedKind?: "client" | "business";
+    acceptedTerms?: boolean;
   }): Promise<ResolvedUser> {
     const normalizedEmail = input.email.trim().toLowerCase();
     const [clientUser, businessUser] = await Promise.all([
@@ -286,7 +291,16 @@ export class AuthService {
       if (businessUser && !clientUser) {
         throw new UnauthorizedException("Ese correo ya pertenece a una cuenta de empresa");
       }
-      if (clientUser) return { kind: "client", user: clientUser };
+      if (clientUser) {
+        if (input.acceptedTerms && !clientUser.termsAcceptedAt) {
+          const updated = await this.prisma.userClient.update({
+            where: { id: clientUser.id },
+            data: { termsAcceptedAt: new Date() },
+          });
+          return { kind: "client", user: updated };
+        }
+        return { kind: "client", user: clientUser };
+      }
       return {
         kind: "client",
         user: await this.prisma.userClient.create({
@@ -294,6 +308,7 @@ export class AuthService {
             email: normalizedEmail,
             name: input.name || null,
             password: await this.generateOauthPassword(),
+            termsAcceptedAt: input.acceptedTerms ? new Date() : null,
           },
         }),
       };
@@ -303,7 +318,16 @@ export class AuthService {
       if (clientUser && !businessUser) {
         throw new UnauthorizedException("Ese correo ya pertenece a una cuenta de cliente");
       }
-      if (businessUser) return { kind: "business", user: businessUser };
+      if (businessUser) {
+        if (input.acceptedTerms && !businessUser.termsAcceptedAt) {
+          const updated = await this.prisma.userBusiness.update({
+            where: { id: businessUser.id },
+            data: { termsAcceptedAt: new Date() },
+          });
+          return { kind: "business", user: updated };
+        }
+        return { kind: "business", user: businessUser };
+      }
       return {
         kind: "business",
         user: await this.prisma.userBusiness.create({
@@ -312,6 +336,7 @@ export class AuthService {
             name: input.name || null,
             password: await this.generateOauthPassword(),
             role: UserRole.BUSINESS_OWNER,
+            termsAcceptedAt: input.acceptedTerms ? new Date() : null,
           },
         }),
       };
@@ -320,8 +345,26 @@ export class AuthService {
     if (clientUser && businessUser) {
       throw new UnauthorizedException("Cuenta ambigua: existe como cliente y como empresa. Debes indicar kind.");
     }
-    if (clientUser) return { kind: "client", user: clientUser };
-    if (businessUser) return { kind: "business", user: businessUser };
+    if (clientUser) {
+      if (input.acceptedTerms && !clientUser.termsAcceptedAt) {
+        const updated = await this.prisma.userClient.update({
+          where: { id: clientUser.id },
+          data: { termsAcceptedAt: new Date() },
+        });
+        return { kind: "client", user: updated };
+      }
+      return { kind: "client", user: clientUser };
+    }
+    if (businessUser) {
+      if (input.acceptedTerms && !businessUser.termsAcceptedAt) {
+        const updated = await this.prisma.userBusiness.update({
+          where: { id: businessUser.id },
+          data: { termsAcceptedAt: new Date() },
+        });
+        return { kind: "business", user: updated };
+      }
+      return { kind: "business", user: businessUser };
+    }
 
     return {
       kind: "client",
@@ -330,6 +373,7 @@ export class AuthService {
           email: normalizedEmail,
           name: input.name || null,
           password: await this.generateOauthPassword(),
+          termsAcceptedAt: input.acceptedTerms ? new Date() : null,
         },
       }),
     };

@@ -250,6 +250,8 @@ Pendiente:
 ## Documentación
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): capas, entidades y flujo de una reserva.
+- [`docs/PLAY_STORE.md`](docs/PLAY_STORE.md): checklist de publicación en Google Play, permisos y seguridad de los datos.
+- [`deploy/README.md`](deploy/README.md): despliegue del backend en AWS con Docker, HTTPS y respaldos.
 
 ---
 

@@ -31,7 +31,7 @@
 <body>
 <div class="wrap">
   <h1>Política de Privacidad</h1>
-  <p class="meta">Última actualización: 23 de noviembre de 2026 &nbsp;·&nbsp; Versión 1.1</p>
+  <p class="meta">Última actualización: 2 de diciembre de 2026 &nbsp;·&nbsp; Versión 1.2</p>
   <span class="badge">Melon — Agenda de Citas</span>
 
   <div class="highlight">
@@ -81,10 +81,10 @@
   <h3>2.2 Datos recopilados automáticamente</h3>
   <table>
     <tr><th>Categoría</th><th>Datos específicos</th></tr>
-    <tr><td>Ubicación</td><td>Coordenadas GPS, país y región inferidos (solo con permiso explícito)</td></tr>
-    <tr><td>Técnicos</td><td>Dirección IP, tipo de dispositivo, sistema operativo, versión de la App, zona horaria</td></tr>
+    <tr><td>Ubicación</td><td>País, región y ciudad inferidos en el dispositivo, solo con permiso explícito. Las coordenadas no se envían ni se almacenan en los servidores de Melon.</td></tr>
+    <tr><td>Técnicos</td><td>Dirección IP en los registros del servidor, tipo de dispositivo, sistema operativo, versión de la App, zona horaria</td></tr>
     <tr><td>Uso</td><td>Citas creadas/canceladas, servicios consultados, frecuencia de uso</td></tr>
-    <tr><td>Calendario</td><td>Eventos de citas sincronizados con la agenda del dispositivo (solo con permiso y solicitud explícita del usuario)</td></tr>
+    <tr><td>Calendario</td><td>Eventos creados en el calendario del dispositivo cuando el usuario pulsa Sincronizar, solo con permiso. No se envían a Melon.</td></tr>
   </table>
 
   <h3>2.3 Datos de pago</h3>
@@ -94,10 +94,9 @@
   <h2 id="p3">3. Permisos del Dispositivo</h2>
   <table>
     <tr><th>Permiso</th><th>Para qué se usa</th><th>¿Se comparte?</th><th>¿Obligatorio?</th></tr>
-    <tr><td>Ubicación GPS (en uso)</td><td>Mostrar negocios cercanos; autocompletar país/región al registrar un negocio</td><td>No se comparte con terceros</td><td>No</td></tr>
-    <tr><td>Cámara</td><td>Capturar fotos de perfil o imágenes del negocio</td><td>Las imágenes se almacenan en nuestros servidores si el usuario las sube</td><td>No</td></tr>
-    <tr><td>Galería / Almacenamiento</td><td>Seleccionar imágenes existentes del dispositivo</td><td>Las imágenes se almacenan en nuestros servidores si el usuario las sube</td><td>No</td></tr>
-    <tr><td>Calendario del dispositivo</td><td>Sincronizar citas con la agenda personal, únicamente si el usuario lo activa</td><td>No se comparte con terceros</td><td>No</td></tr>
+    <tr><td>Ubicación GPS (en uso)</td><td>Mostrar negocios cercanos y autocompletar país/región. Se procesa en el dispositivo; no se envía a Melon</td><td>No se comparte con terceros</td><td>No</td></tr>
+    <tr><td>Galería / fotos</td><td>Seleccionar el logo del negocio o la foto de perfil</td><td>La imagen se almacena en nuestros servidores solo si el usuario la sube</td><td>No</td></tr>
+    <tr><td>Calendario del dispositivo</td><td>Crear, actualizar y eliminar las citas en la agenda personal, únicamente si el usuario lo activa</td><td>No se comparte con terceros</td><td>No</td></tr>
   </table>
   <p>Puede revocar cualquier permiso en cualquier momento desde <strong>Configuración → Aplicaciones → Melon → Permisos</strong>. La revocación no afecta los datos previamente recopilados ni el tratamiento ya realizado.</p>
 
@@ -131,8 +130,8 @@
   <p><strong>No vendemos, alquilamos ni comercializamos sus datos personales.</strong> Compartimos información únicamente en los siguientes casos:</p>
   <table>
     <tr><th>Tercero</th><th>Datos compartidos</th><th>Propósito</th></tr>
-    <tr><td>Supabase Inc.</td><td>Todos los datos de usuario almacenados</td><td>Base de datos (infraestructura)</td></tr>
-    <tr><td>Oracle Cloud Infrastructure</td><td>Datos en tránsito y en reposo del servidor</td><td>Servidor de aplicaciones (infraestructura)</td></tr>
+    <tr><td>Amazon Web Services (AWS)</td><td>Datos alojados en el servidor: cuenta, negocio, servicios, citas y logos</td><td>Alojamiento de la API y la base de datos</td></tr>
+    <tr><td>Google LLC</td><td>Correo y nombre, solo si el usuario elige iniciar sesión con Google</td><td>Autenticación OAuth</td></tr>
     <tr><td>Autoridades competentes</td><td>Según lo requerido por ley</td><td>Cumplimiento legal, órdenes judiciales</td></tr>
   </table>
   <p>Los proveedores de infraestructura están sujetos a acuerdos de procesamiento de datos (DPA) y obligaciones de confidencialidad. No tienen autorización para usar sus datos para fines distintos a los contratados.</p>
@@ -141,8 +140,8 @@
   <h2 id="p7">7. Transferencias Internacionales de Datos</h2>
   <p>Sus datos pueden ser procesados en:</p>
   <ul>
-    <li><strong>Canadá (Montreal):</strong> Servidor de aplicaciones Oracle Cloud.</li>
-    <li><strong>EE.UU. / Japón:</strong> Infraestructura de base de datos Supabase.</li>
+    <li><strong>Estados Unidos:</strong> Servidor de aplicaciones y base de datos en AWS.</li>
+    <li><strong>Estados Unidos:</strong> Verificación de identidad de Google cuando se usa ese inicio de sesión.</li>
   </ul>
   <p>Garantizamos que estas transferencias se realizan con salvaguardas adecuadas:</p>
   <ul>
@@ -158,7 +157,7 @@
     <li>Transmisión cifrada mediante <strong>TLS 1.2/1.3</strong>.</li>
     <li>Contraseñas almacenadas con <strong>hash bcrypt</strong> (nunca en texto plano).</li>
     <li>Autenticación mediante <strong>JWT</strong> con expiración configurada.</li>
-    <li>Servidor detrás de proxy inverso nginx con rate limiting y cabeceras de seguridad HTTP.</li>
+    <li>Servidor detrás de un proxy inverso con HTTPS y cabeceras de seguridad HTTP.</li>
     <li>Acceso restringido a datos de producción por principio de mínimo privilegio.</li>
     <li>Contenedor de aplicación ejecutado como usuario no-root.</li>
   </ul>
@@ -189,6 +188,7 @@
     <li><strong>No discriminación:</strong> No será discriminado por ejercer sus derechos de privacidad.</li>
   </ul>
   <p>Para ejercer cualquiera de estos derechos, envíe su solicitud a <a href="mailto:vargas.almengor@gmail.com">vargas.almengor@gmail.com</a> indicando su nombre, correo registrado y el derecho que desea ejercer. Responderemos en un plazo máximo de 30 días.</p>
+  <p>La eliminación de la cuenta también se puede solicitar desde la App (Información → Eliminar cuenta) o en la página <a href="/legal/deletion">Eliminar mi cuenta</a>.</p>
 
   <!-- 11 -->
   <h2 id="p11">11. Derechos Específicos por Región</h2>
@@ -249,8 +249,9 @@
 
   <!-- 13 -->
   <h2 id="p13">13. Notificaciones</h2>
-  <p>La versión actual de la App <strong>no envía notificaciones push</strong>. Los avisos y recordatorios se muestran dentro de la App mientras está abierta, y la sincronización con el calendario del dispositivo es opcional y solo ocurre si usted la activa.</p>
-  <p>Si en el futuro se activan notificaciones push, se solicitará su consentimiento y se actualizará esta Política antes de enviarlas.</p>
+  <p>La versión actual de la App <strong>no envía notificaciones push</strong>. Los avisos de reservas, confirmaciones y cancelaciones se muestran dentro de la App, en la campana, mientras la sesión está activa.</p>
+  <p>Las preferencias de recibir avisos por correo o SMS se guardan en la cuenta, pero <strong>esos canales todavía no están habilitados para envío</strong>. Si se activan, se solicitará el consentimiento correspondiente y se actualizará esta Política antes de usarlos.</p>
+  <p>La sincronización con el calendario del dispositivo es opcional y solo ocurre si usted la activa.</p>
 
   <!-- 14 -->
   <h2 id="p14">14. Cambios a esta Política</h2>

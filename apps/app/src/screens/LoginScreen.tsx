@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
   TextInput,
   Pressable,
   ScrollView,
+  Linking,
   StyleSheet,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -12,15 +13,20 @@ import { StatusBar } from "expo-status-bar";
 import { LinearGradient } from "expo-linear-gradient";
 import * as AuthSession from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { MelonLogo } from "../components/MelonLogo";
-import { getErrorMessage, notify } from "../utils";
+import { getErrorMessage, LEGAL_BASE_URL, notify } from "../utils";
 import { palette } from "../styles/theme";
 import { api } from "../api/client";
 import { RegisterSheet } from "./RegisterSheet";
 
 WebBrowser.maybeCompleteAuthSession();
+
+const TERMS_URL = `${LEGAL_BASE_URL}/legal/terms`;
+const PRIVACY_URL = `${LEGAL_BASE_URL}/legal/privacy`;
+const TERMS_STORAGE_KEY = "melon_terms_accepted_v1";
 
 type OAuthProviderKey = "google" | "apple" | "x" | "facebook";
 
@@ -91,6 +97,25 @@ export function LoginScreen({ onBack }: { onBack?: () => void } = {}) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(TERMS_STORAGE_KEY)
+      .then((value) => {
+        if (value === "true") setTermsAccepted(true);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const setTermsConsent = async (value: boolean) => {
+    setTermsAccepted(value);
+    try {
+      if (value) await AsyncStorage.setItem(TERMS_STORAGE_KEY, "true");
+      else await AsyncStorage.removeItem(TERMS_STORAGE_KEY);
+    } catch {
+      // Si falla el almacenamiento, la casilla sigue funcionando en esta sesión.
+    }
+  };
   const [showForgotForm, setShowForgotForm] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
   const [isSendingForgot, setIsSendingForgot] = useState(false);
@@ -147,7 +172,14 @@ export function LoginScreen({ onBack }: { onBack?: () => void } = {}) {
     }
   };
 
-  const handleOAuthLogin = async (provider: OAuthProviderConfig) => {
+  const handleOAuthLogin = async (provider: OAuthProviderConfig, consentOverride = false) => {
+    if (!termsAccepted && !consentOverride) {
+      notify(
+        "Términos y condiciones",
+        "Acepta los Términos y la Política de Privacidad para crear o entrar con tu cuenta.",
+      );
+      return;
+    }
     if (!provider.clientId) {
       notify(
         provider.label,
@@ -186,6 +218,7 @@ export function LoginScreen({ onBack }: { onBack?: () => void } = {}) {
           code,
           redirectUri: request.redirectUri,
           codeVerifier: request.codeVerifier,
+          acceptedTerms: true,
         });
         await loginWithTokens(data.token, data.refreshToken, rememberMe);
         return;
@@ -207,6 +240,7 @@ export function LoginScreen({ onBack }: { onBack?: () => void } = {}) {
         provider: provider.key,
         accessToken,
         idToken: tokenRes.idToken,
+        acceptedTerms: true,
       });
       await loginWithTokens(data.token, data.refreshToken, rememberMe);
     } catch (err: unknown) {
@@ -349,6 +383,26 @@ export function LoginScreen({ onBack }: { onBack?: () => void } = {}) {
                   ))}
                 </View>
                 <Pressable
+                  style={styles.consentRow}
+                  onPress={() => setTermsConsent(!termsAccepted)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: termsAccepted }}
+                >
+                  <View style={[styles.consentBox, termsAccepted && styles.consentBoxOn]}>
+                    {termsAccepted && <Text style={styles.consentCheck}>✓</Text>}
+                  </View>
+                  <Text style={styles.consentText}>
+                    Acepto los{" "}
+                    <Text style={styles.loginLink} onPress={() => Linking.openURL(TERMS_URL)}>
+                      Términos
+                    </Text>{" "}
+                    y la{" "}
+                    <Text style={styles.loginLink} onPress={() => Linking.openURL(PRIVACY_URL)}>
+                      Política de Privacidad
+                    </Text>
+                  </Text>
+                </Pressable>
+                <Pressable
                   style={{ marginTop: 10 }}
                   onPress={() => setShowRegisterSheet(true)}
                 >
@@ -371,7 +425,11 @@ export function LoginScreen({ onBack }: { onBack?: () => void } = {}) {
           }))}
           onSocialLogin={(key) => {
             const provider = OAUTH_PROVIDERS.find((item) => item.key === key);
-            if (provider) handleOAuthLogin(provider);
+            if (provider) {
+              // El registro ya exigió aceptar los términos.
+              setTermsConsent(true);
+              handleOAuthLogin(provider, true);
+            }
           }}
         />
       )}
@@ -506,6 +564,26 @@ const styles = StyleSheet.create({
     backgroundColor: palette.card,
   },
   socialCircleText: { fontWeight: "700", fontSize: 16 },
+  consentRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 14,
+    alignSelf: "center",
+    maxWidth: 320,
+  },
+  consentBox: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: palette.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  consentBoxOn: { backgroundColor: palette.accentPastel, borderColor: palette.accentPastel },
+  consentCheck: { color: palette.accentInk, fontSize: 11, fontWeight: "700" },
+  consentText: { flex: 1, fontSize: 11, color: palette.muted, lineHeight: 16 },
   pressed: { opacity: 0.6 },
   inputPillError: { borderColor: palette.danger },
   errorBanner: {
