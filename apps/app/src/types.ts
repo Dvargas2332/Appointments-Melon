@@ -8,6 +8,8 @@ export type AuthUser = {
   email: string;
   kind: UserKind;
   role?: string | null;
+  name?: string | null;
+  phone?: string | null;
 };
 
 export type Business = {
@@ -21,7 +23,7 @@ export type Business = {
   owner?: { id: string; name?: string | null; avatarUrl?: string | null };
 };
 
-export type Service = { id: string; name: string; durationMin: number; priceYen: number };
+export type Service = { id: string; name: string; durationMin: number; price: number };
 export type Slot = { startAt: string; endAt: string };
 
 export type Appointment = {
@@ -77,4 +79,5 @@ export type ScheduleItem = {
   status: string;
   kind: "cita" | "manual";
   importance: Importance;
+  zone?: string;
 };

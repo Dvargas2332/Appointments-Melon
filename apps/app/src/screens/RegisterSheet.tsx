@@ -7,19 +7,21 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   StyleSheet,
-  Alert,
   Platform,
   Linking,
+  useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../api/client";
 import { sharedStyles, palette } from "../styles/theme";
-import { getErrorMessage } from "../utils";
+import { getErrorMessage, LEGAL_BASE_URL, notify } from "../utils";
 import { UserKind } from "../types";
 
-const TERMS_URL = "https://68.233.124.190/legal/terms";
-const PRIVACY_URL = "https://68.233.124.190/legal/privacy";
+const TERMS_URL = `${LEGAL_BASE_URL}/legal/terms`;
+const PRIVACY_URL = `${LEGAL_BASE_URL}/legal/privacy`;
+
+type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
 type Props = {
   onClose: () => void;
@@ -30,6 +32,9 @@ type Props = {
 
 export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLogin }: Props) {
   const { login } = useAuth();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 720;
+
   const [kind, setKind] = useState<UserKind | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -41,27 +46,35 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
 
   const validate = () => {
     if (!kind) {
-      Alert.alert("Tipo de cuenta", "Selecciona si quieres crear cuenta de Cliente o Empresa.");
+      notify("Tipo de cuenta", "Selecciona si quieres crear cuenta de Cliente o Empresa.");
       return false;
     }
     if (!name.trim()) {
-      Alert.alert("Nombre requerido", "Por favor ingresa tu nombre.");
+      notify("Nombre requerido", "Por favor ingresa tu nombre.");
       return false;
     }
     if (!email.trim() || !email.includes("@")) {
-      Alert.alert("Correo inválido", "Por favor ingresa un correo válido.");
+      notify("Correo inválido", "Por favor ingresa un correo válido.");
       return false;
     }
-    if (password.length < 4) {
-      Alert.alert("Contraseña muy corta", "La contraseña debe tener al menos 4 caracteres.");
+    if (password.length < 8) {
+      notify("Contraseña muy corta", "La contraseña debe tener al menos 8 caracteres.");
+      return false;
+    }
+    if (!/[A-Z]/.test(password)) {
+      notify("Contraseña débil", "La contraseña debe tener al menos una letra mayúscula.");
+      return false;
+    }
+    if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password)) {
+      notify("Contraseña débil", "La contraseña debe tener al menos un símbolo (ej. !, @, #).");
       return false;
     }
     if (kind === "business" && !businessName.trim()) {
-      Alert.alert("Nombre de empresa requerido", "Por favor ingresa el nombre de tu empresa.");
+      notify("Nombre de empresa requerido", "Por favor ingresa el nombre de tu empresa.");
       return false;
     }
     if (!termsAccepted) {
-      Alert.alert("Términos requeridos", "Debes aceptar los Términos y Condiciones para continuar.");
+      notify("Términos requeridos", "Debes aceptar los Términos y Condiciones para continuar.");
       return false;
     }
     return true;
@@ -85,91 +98,103 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
       await login(normalizedEmail, password, kind!);
       onSuccess();
     } catch (err: unknown) {
-      Alert.alert("Error al registrar", getErrorMessage(err, "No se pudo crear la cuenta."));
+      notify("Error al registrar", getErrorMessage(err, "No se pudo crear la cuenta."), "error");
     } finally {
       setSubmitting(false);
     }
   };
 
-  return (
-    <View style={sharedStyles.sheetOverlay}>
-      <Pressable style={sharedStyles.sheetBackdrop} onPress={onClose} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 60 : 0}
-        style={[sharedStyles.sheetCard, styles.card]}
+  const kindCard = (value: UserKind, icon: IconName, title: string, hint: string) => {
+    const active = kind === value;
+    return (
+      <Pressable
+        key={value}
+        style={[styles.kindCard, active && styles.kindCardActive]}
+        onPress={() => setKind(value)}
       >
-        <View style={sharedStyles.sheetHandle} />
+        <Ionicons name={icon} size={20} color={active ? palette.accentLink : palette.muted} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.kindTitle, active && styles.kindTitleActive]}>{title}</Text>
+          <Text style={styles.kindHint}>{hint}</Text>
+        </View>
+        <Ionicons
+          name={active ? "radio-button-on" : "radio-button-off"}
+          size={18}
+          color={active ? palette.accentLink : palette.border}
+        />
+      </Pressable>
+    );
+  };
 
-        <View style={sharedStyles.sheetHeader}>
-          <Text style={sharedStyles.sheetTitle}>Crear cuenta</Text>
-          <Pressable onPress={onClose} hitSlop={10}>
+  return (
+    <View style={[styles.overlay, isWide && styles.overlayWide]}>
+      <Pressable style={styles.backdrop} onPress={onClose} />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 60 : 0}
+        style={[styles.card, isWide && styles.cardWide]}
+      >
+        {!isWide && <View style={styles.handle} />}
+
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title}>Crear cuenta</Text>
+            <Text style={styles.subtitle}>Elige cómo vas a usar Melon.</Text>
+          </View>
+          <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Cerrar">
             <Ionicons name="close" size={20} color={palette.text} />
           </Pressable>
         </View>
 
         <ScrollView
           style={styles.scroll}
-          showsVerticalScrollIndicator
-          nestedScrollEnabled
+          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
         >
-          {/* Tipo de cuenta */}
-          <View style={sharedStyles.tabRow}>
-            {(["client", "business"] as UserKind[]).map((k) => (
-              <Pressable
-                key={k}
-                style={[
-                  sharedStyles.tabButton,
-                  k === "client" ? sharedStyles.tabClient : sharedStyles.tabBusiness,
-                  kind === k && sharedStyles.tabButtonActive,
-                  kind === k && (k === "client" ? sharedStyles.tabClientActive : sharedStyles.tabBusinessActive),
-                ]}
-                onPress={() => setKind(k)}
-              >
-                <Text
-                  style={[
-                    sharedStyles.tabText,
-                    k === "client" ? sharedStyles.tabClientText : sharedStyles.tabBusinessText,
-                    kind === k && sharedStyles.tabTextActive,
-                  ]}
-                >
-                  {k === "client" ? "🙋 Cliente" : "🏪 Empresa"}
-                </Text>
-              </Pressable>
-            ))}
+          <Text style={styles.sectionLabel}>TIPO DE CUENTA</Text>
+          <View style={styles.kindRow}>
+            {kindCard("client", "person-outline", "Cliente", "Reservo citas")}
+            {kindCard("business", "storefront-outline", "Negocio", "Recibo reservas")}
           </View>
 
-          {/* Social login */}
           {socialProviders.length > 0 && (
-            <View style={styles.socialRow}>
-              <Text style={styles.socialLabel}>O continúa con</Text>
+            <>
               <View style={styles.socialBtns}>
-                {socialProviders.map((s) => (
+                {socialProviders.map((provider) => (
                   <Pressable
-                    key={s.key}
-                    style={[styles.socialCircle, { borderColor: s.color }]}
-                    onPress={() => onSocialLogin(s.key)}
+                    key={provider.key}
+                    style={[styles.socialCircle, { borderColor: provider.color }]}
+                    onPress={() => onSocialLogin(provider.key)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Continuar con ${provider.label}`}
                   >
-                    <Text style={[styles.socialCircleText, { color: s.color }]}>{s.label}</Text>
+                    <Text style={[styles.socialCircleText, { color: provider.color }]}>
+                      {provider.label}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
-            </View>
+
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>o con tu correo</Text>
+                <View style={styles.dividerLine} />
+              </View>
+            </>
           )}
 
-          {/* Nombre */}
+          <Text style={styles.sectionLabel}>TUS DATOS</Text>
+
           <Text style={sharedStyles.fieldLabel}>Nombre completo</Text>
           <TextInput
             style={[sharedStyles.input, styles.input]}
             value={name}
             onChangeText={setName}
-            placeholder="Tu nombre"
             autoCapitalize="words"
+            autoComplete="name"
           />
 
-          {/* Nombre empresa (solo business) */}
           {kind === "business" && (
             <>
               <Text style={sharedStyles.fieldLabel}>Nombre de la empresa</Text>
@@ -178,11 +203,11 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
                 value={businessName}
                 onChangeText={setBusinessName}
                 placeholder="Ej. Barbería Central"
+                autoComplete="organization"
               />
             </>
           )}
 
-          {/* Correo */}
           <Text style={sharedStyles.fieldLabel}>Correo electrónico</Text>
           <TextInput
             style={[sharedStyles.input, styles.input]}
@@ -190,10 +215,10 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
             onChangeText={setEmail}
             autoCapitalize="none"
             keyboardType="email-address"
-            placeholder="correo@ejemplo.com"
+            placeholder="ana@correo.com"
+            autoComplete="email"
           />
 
-          {/* Contraseña */}
           <Text style={sharedStyles.fieldLabel}>Contraseña</Text>
           <View style={styles.passwordRow}>
             <TextInput
@@ -201,17 +226,24 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
               value={password}
               onChangeText={setPassword}
               secureTextEntry={!showPassword}
-              placeholder="Mínimo 4 caracteres"
+              autoCapitalize="none"
+              autoComplete="new-password"
+              textContentType="none"
             />
-            <Pressable style={styles.eyeBtn} onPress={() => setShowPassword((v) => !v)} hitSlop={8}>
+            <Pressable
+              style={styles.eyeBtn}
+              onPress={() => setShowPassword((value) => !value)}
+              hitSlop={8}
+              accessibilityLabel={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+            >
               <Ionicons name={showPassword ? "eye-off" : "eye"} size={20} color={palette.muted} />
             </Pressable>
           </View>
+          <Text style={sharedStyles.hint}>8 caracteres, una mayúscula y un símbolo.</Text>
 
-          {/* T&C */}
-          <Pressable style={styles.termsRow} onPress={() => setTermsAccepted((v) => !v)}>
+          <Pressable style={styles.termsRow} onPress={() => setTermsAccepted((value) => !value)}>
             <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
-              {termsAccepted && <Ionicons name="checkmark" size={14} color="#fff" />}
+              {termsAccepted && <Ionicons name="checkmark" size={13} color="#fff" />}
             </View>
             <Text style={styles.termsText}>
               Acepto los{" "}
@@ -225,23 +257,26 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
             </Text>
           </Pressable>
 
-          {/* Botones */}
-          <View style={[sharedStyles.row, styles.actions]}>
-            <Pressable
-              style={({ pressed }) => [sharedStyles.secondaryButtonFull, pressed && sharedStyles.pressed, { flex: 1 }]}
-              onPress={onClose}
-              disabled={submitting}
-            >
-              <Text style={sharedStyles.buttonText}>Cancelar</Text>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [sharedStyles.primaryButton, pressed && sharedStyles.pressed, { flex: 1, opacity: submitting || !kind || !termsAccepted ? 0.6 : 1 }]}
-              onPress={handleRegister}
-              disabled={submitting || !kind || !termsAccepted}
-            >
-              <Text style={sharedStyles.primaryButtonText}>{submitting ? "Creando..." : "Crear cuenta"}</Text>
-            </Pressable>
-          </View>
+          <Pressable
+            style={({ pressed }) => [
+              styles.submitButton,
+              (submitting || !kind || !termsAccepted) && styles.disabled,
+              pressed && sharedStyles.pressed,
+            ]}
+            onPress={handleRegister}
+            disabled={submitting || !kind || !termsAccepted}
+          >
+            <Text style={styles.submitText}>{submitting ? "Creando…" : "Crear cuenta"}</Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.cancelLink}
+            onPress={onClose}
+            disabled={submitting}
+            accessibilityLabel="Cancelar y cerrar"
+          >
+            <Text style={styles.cancelText}>Cancelar</Text>
+          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -249,9 +284,97 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
 }
 
 const styles = StyleSheet.create({
-  card: { paddingTop: 12, gap: 12 },
-  scroll: { maxHeight: 480 },
-  content: { gap: 10, paddingBottom: 16, paddingHorizontal: 2 },
+  overlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 9500,
+    justifyContent: "flex-end",
+  },
+  overlayWide: { justifyContent: "center", alignItems: "center", padding: 24 },
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.45)" },
+  card: {
+    backgroundColor: palette.card,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+    paddingHorizontal: 18,
+    paddingBottom: 18,
+    maxHeight: "92%",
+    gap: 8,
+  },
+  cardWide: {
+    width: "100%",
+    maxWidth: 520,
+    borderRadius: 14,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+    paddingHorizontal: 24,
+    paddingTop: 4,
+    paddingBottom: 20,
+    maxHeight: "88%",
+    borderWidth: 1,
+    borderColor: palette.border,
+  },
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: palette.border,
+    alignSelf: "center",
+    marginTop: 10,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.border,
+  },
+  title: { fontSize: 18, fontWeight: "800", color: palette.text },
+  subtitle: { fontSize: 12, color: palette.muted, marginTop: 2 },
+  scroll: { flexShrink: 1 },
+  content: { gap: 10, paddingTop: 12, paddingBottom: 4 },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.7,
+    color: palette.muted,
+    marginTop: 8,
+  },
+  kindRow: { flexDirection: "row", gap: 10 },
+  kindCard: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: palette.border,
+    backgroundColor: palette.card,
+  },
+  kindCardActive: { borderColor: palette.accentLink, backgroundColor: palette.accentSoft },
+  kindTitle: { fontSize: 13, fontWeight: "700", color: palette.text },
+  kindTitleActive: { color: palette.accentLink },
+  kindHint: { fontSize: 11, color: palette.muted, marginTop: 1 },
+  divider: { flexDirection: "row", alignItems: "center", gap: 10, marginVertical: 4 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: palette.border },
+  dividerText: { fontSize: 11, color: palette.muted },
+  socialBtns: { flexDirection: "row", gap: 10, justifyContent: "center", marginTop: 4 },
+  socialCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#fff",
+  },
+  socialCircleText: { fontWeight: "800", fontSize: 14 },
   input: { backgroundColor: "#fff", borderColor: "#d7ddea", minHeight: 44 },
   passwordRow: { flexDirection: "row", alignItems: "center" },
   passwordInput: { flex: 1, borderTopRightRadius: 0, borderBottomRightRadius: 0 },
@@ -266,32 +389,30 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 8,
     backgroundColor: "#fff",
   },
-  socialRow: { alignItems: "center", gap: 8 },
-  socialLabel: { fontSize: 12, color: palette.muted },
-  socialBtns: { flexDirection: "row", gap: 12 },
-  socialCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#fff",
-  },
-  socialCircleText: { fontWeight: "800", fontSize: 15 },
-  actions: { marginTop: 4 },
-  termsRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, marginTop: 4 },
+  termsRow: { flexDirection: "row", alignItems: "flex-start", gap: 9, marginTop: 4 },
   checkbox: {
-    width: 20,
-    height: 20,
+    width: 19,
+    height: 19,
     borderRadius: 4,
     borderWidth: 2,
-    borderColor: palette.accent,
+    borderColor: palette.accentLink,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 1,
   },
-  checkboxChecked: { backgroundColor: palette.accent },
+  checkboxChecked: { backgroundColor: palette.accentLink },
   termsText: { flex: 1, fontSize: 12, color: palette.muted, lineHeight: 18 },
-  termsLink: { color: palette.accent, textDecorationLine: "underline" },
+  termsLink: { color: palette.accentLink, fontWeight: "600" },
+  submitButton: {
+    paddingVertical: 13,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: palette.accentLight,
+    marginTop: 8,
+  },
+  submitText: { fontSize: 14, fontWeight: "700", color: palette.accentInk },
+  cancelLink: { alignItems: "center", paddingVertical: 10 },
+  cancelText: { fontSize: 13, fontWeight: "500", color: palette.muted },
+  disabled: { opacity: 0.55 },
 });

@@ -1,7 +1,21 @@
-import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query, UseGuards, Req } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Put, Query, UseGuards, Req } from "@nestjs/common";
 import { z } from "zod";
 import { BookingService } from "../services/booking.service";
 import { AuthGuard, RequestWithUser } from "./auth.guard";
+
+const currencySchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z]{3}$/, "La moneda debe ser un código ISO de 3 letras")
+  .transform((value) => value.toUpperCase());
+
+const logoUrlSchema = z.string().refine(
+  (value) => {
+    if (value.startsWith("data:image/")) return true;
+    return z.string().url().safeParse(value).success;
+  },
+  { message: "logoUrl debe ser una URL válida o una imagen data URI" },
+);
 
 const createBusinessSchema = z.object({
   name: z.string().min(1),
@@ -10,6 +24,8 @@ const createBusinessSchema = z.object({
   address: z.string().optional(),
   country: z.string().optional(),
   region: z.string().optional(),
+  logoUrl: logoUrlSchema.optional(),
+  currency: currencySchema.optional(),
   timezone: z.string().optional(),
 });
 
@@ -21,6 +37,8 @@ const updateBusinessSchema = z
     address: z.string().nullable().optional(),
     country: z.string().nullable().optional(),
     region: z.string().nullable().optional(),
+    logoUrl: logoUrlSchema.nullable().optional(),
+    currency: currencySchema.optional(),
     timezone: z.string().optional(),
   })
   .refine((input) => Object.keys(input).length > 0, "Debe enviar al menos un campo");
@@ -28,7 +46,7 @@ const updateBusinessSchema = z
 const createServiceSchema = z.object({
   name: z.string().min(1),
   durationMin: z.number().int().positive(),
-  priceYen: z.number().int().nonnegative(),
+  price: z.number().int().nonnegative(),
   isActive: z.boolean().optional(),
 });
 
@@ -44,6 +62,8 @@ const availabilityRuleSchema = z.object({
   startTime: z.string().min(1),
   endTime: z.string().min(1),
 });
+
+const replaceRulesSchema = z.array(availabilityRuleSchema).max(50);
 
 const availabilityExceptionSchema = z.object({
   date: z.string().min(1, "YYYY-MM-DD"),
@@ -98,9 +118,22 @@ export class BusinessController {
     return this.booking.createService(businessId, input, req.user.id);
   }
 
+  @Patch(":businessId/services/:serviceId")
+  @UseGuards(AuthGuard)
+  updateService(
+    @Param("businessId") businessId: string,
+    @Param("serviceId") serviceId: string,
+    @Req() req: RequestWithUser,
+    @Body() body: unknown,
+  ) {
+    if (req.user.kind !== "business") throw new ForbiddenException("Solo usuarios de negocio");
+    const input = createServiceSchema.partial().parse(body);
+    return this.booking.updateService(businessId, serviceId, input, req.user.id);
+  }
+
   @Get(":businessId/services")
-  listServices(@Param("businessId") businessId: string) {
-    return this.booking.listServices(businessId);
+  listServices(@Param("businessId") businessId: string, @Query("all") all?: string) {
+    return this.booking.listServices(businessId, all === "1");
   }
 
   @Post(":businessId/rules")
@@ -109,6 +142,14 @@ export class BusinessController {
     if (req.user.kind !== "business") throw new ForbiddenException("Solo usuarios de negocio");
     const input = availabilityRuleSchema.parse(body);
     return this.booking.addAvailabilityRule(businessId, input, req.user.id);
+  }
+
+  @Put(":businessId/rules")
+  @UseGuards(AuthGuard)
+  replaceRules(@Param("businessId") businessId: string, @Req() req: RequestWithUser, @Body() body: unknown) {
+    if (req.user.kind !== "business") throw new ForbiddenException("Solo usuarios de negocio");
+    const input = replaceRulesSchema.parse(body);
+    return this.booking.replaceAvailabilityRules(businessId, input, req.user.id);
   }
 
   @Get(":businessId/rules")
@@ -127,6 +168,17 @@ export class BusinessController {
   @Get(":businessId/exceptions")
   listExceptions(@Param("businessId") businessId: string) {
     return this.booking.listAvailabilityExceptions(businessId);
+  }
+
+  @Delete(":businessId/exceptions/:exceptionId")
+  @UseGuards(AuthGuard)
+  deleteException(
+    @Param("businessId") businessId: string,
+    @Param("exceptionId") exceptionId: string,
+    @Req() req: RequestWithUser,
+  ) {
+    if (req.user.kind !== "business") throw new ForbiddenException("Solo usuarios de negocio");
+    return this.booking.deleteAvailabilityException(businessId, exceptionId, req.user.id);
   }
 
   @Get(":businessId/availability")

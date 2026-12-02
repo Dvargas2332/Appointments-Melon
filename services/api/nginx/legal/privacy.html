@@ -25,12 +25,13 @@
     .toc p { font-weight: 700; margin-bottom: 8px; }
     .toc ol { margin: 0; }
     .toc li { margin-bottom: 4px; }
+    .footer-copy { margin-top: 24px; font-size: 0.8rem; color: #6b7280; }
   </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Política de Privacidad</h1>
-  <p class="meta">Última actualización: 24 de abril de 2026 &nbsp;·&nbsp; Versión 1.0</p>
+  <p class="meta">Última actualización: 23 de noviembre de 2026 &nbsp;·&nbsp; Versión 1.1</p>
   <span class="badge">Melon — Agenda de Citas</span>
 
   <div class="highlight">
@@ -52,7 +53,7 @@
       <li><a href="#p10">Sus Derechos</a></li>
       <li><a href="#p11">Derechos Específicos por Región</a></li>
       <li><a href="#p12">Cookies y Almacenamiento Local</a></li>
-      <li><a href="#p13">Notificaciones Push</a></li>
+      <li><a href="#p13">Notificaciones</a></li>
       <li><a href="#p14">Cambios a esta Política</a></li>
       <li><a href="#p15">Contacto y Reclamaciones</a></li>
     </ol>
@@ -72,8 +73,9 @@
     <tr><td>Identificación</td><td>Nombre completo, correo electrónico, contraseña (almacenada con hash bcrypt)</td></tr>
     <tr><td>Contacto</td><td>Número de teléfono (opcional)</td></tr>
     <tr><td>Perfil</td><td>Foto de perfil (opcional), estado de visibilidad</td></tr>
-    <tr><td>Datos de negocio</td><td>Nombre del negocio, categoría, dirección, teléfono, horarios, servicios, personal (solo cuentas Empresa)</td></tr>
+    <tr><td>Datos de negocio</td><td>Nombre del negocio, categoría, dirección, teléfono, moneda, zona horaria, días y horarios de atención, servicios y precios (solo cuentas Empresa)</td></tr>
     <tr><td>Contenido de citas</td><td>Notas del cliente, notas del negocio, historial de citas</td></tr>
+    <tr><td>Motivo de baja</td><td>Motivo y comentario opcional al eliminar la cuenta (se guarda sin vínculo con la cuenta borrada)</td></tr>
   </table>
 
   <h3>2.2 Datos recopilados automáticamente</h3>
@@ -86,7 +88,7 @@
   </table>
 
   <h3>2.3 Datos de pago</h3>
-  <p>Los pagos de membresía son procesados exclusivamente por <strong>Google Play Billing</strong>. El Operador <strong>no almacena, procesa ni tiene acceso</strong> a datos de tarjetas de crédito, débito u otros instrumentos de pago. Solo recibimos confirmación del estado de la suscripción (activa, cancelada, en prueba).</p>
+  <p>La App <strong>no procesa pagos</strong> ni cobra membresías en su versión actual. El precio de cada servicio lo fija el negocio y, si corresponde, el pago se realiza directamente entre el cliente y el negocio, fuera de la App. El Operador no recibe ni almacena datos de tarjetas de crédito o débito.</p>
 
   <!-- 3 -->
   <h2 id="p3">3. Permisos del Dispositivo</h2>
@@ -105,9 +107,9 @@
     <tr><th>Finalidad</th><th>Base legal</th></tr>
     <tr><td>Crear y gestionar su cuenta</td><td>Ejecución del contrato</td></tr>
     <tr><td>Permitir agendamiento de citas</td><td>Ejecución del contrato</td></tr>
-    <tr><td>Enviar notificaciones de cita</td><td>Ejecución del contrato / Consentimiento</td></tr>
+    <tr><td>Mostrar avisos y recordatorios dentro de la App</td><td>Ejecución del contrato</td></tr>
     <tr><td>Mostrar negocios por ubicación</td><td>Consentimiento (permiso GPS)</td></tr>
-    <tr><td>Gestionar suscripciones de membresía</td><td>Ejecución del contrato</td></tr>
+    <tr><td>Registrar el motivo de baja para mejorar el servicio</td><td>Interés legítimo</td></tr>
     <tr><td>Sincronizar con calendario del dispositivo</td><td>Consentimiento explícito</td></tr>
     <tr><td>Análisis de uso y mejora del servicio</td><td>Interés legítimo</td></tr>
     <tr><td>Prevención de fraude y seguridad</td><td>Interés legítimo / Obligación legal</td></tr>
@@ -129,7 +131,6 @@
   <p><strong>No vendemos, alquilamos ni comercializamos sus datos personales.</strong> Compartimos información únicamente en los siguientes casos:</p>
   <table>
     <tr><th>Tercero</th><th>Datos compartidos</th><th>Propósito</th></tr>
-    <tr><td>Google Play Billing (Google LLC)</td><td>Estado de suscripción</td><td>Procesamiento de pagos de membresía</td></tr>
     <tr><td>Supabase Inc.</td><td>Todos los datos de usuario almacenados</td><td>Base de datos (infraestructura)</td></tr>
     <tr><td>Oracle Cloud Infrastructure</td><td>Datos en tránsito y en reposo del servidor</td><td>Servidor de aplicaciones (infraestructura)</td></tr>
     <tr><td>Autoridades competentes</td><td>Según lo requerido por ley</td><td>Cumplimiento legal, órdenes judiciales</td></tr>
@@ -168,10 +169,10 @@
   <table>
     <tr><th>Tipo de dato</th><th>Período de retención</th></tr>
     <tr><td>Datos de cuenta activa</td><td>Mientras la cuenta esté activa</td></tr>
-    <tr><td>Historial de citas</td><td>2 años desde la fecha de la cita</td></tr>
-    <tr><td>Registros de suscripción/facturación</td><td>Según exija la legislación fiscal aplicable (generalmente 5-7 años)</td></tr>
+    <tr><td>Historial de citas</td><td>Mientras la cuenta esté activa; 2 años desde la cita como máximo</td></tr>
+    <tr><td>Motivo de baja</td><td>Hasta 24 meses, sin vínculo con la cuenta eliminada</td></tr>
     <tr><td>Registros de seguridad (logs)</td><td>90 días</td></tr>
-    <tr><td>Datos tras eliminación de cuenta</td><td>Anonimizados o eliminados en 30 días, salvo obligación legal</td></tr>
+    <tr><td>Datos tras eliminación de cuenta</td><td>Perfil, citas e historial se eliminan de inmediato al confirmar la baja</td></tr>
   </table>
 
   <!-- 10 -->
@@ -247,14 +248,9 @@
   <p>Este almacenamiento es local en su dispositivo y puede eliminarse desinstalando la App o limpiando los datos de la aplicación desde la configuración del dispositivo.</p>
 
   <!-- 13 -->
-  <h2 id="p13">13. Notificaciones Push</h2>
-  <p>Con su consentimiento, la App puede enviarle notificaciones push para:</p>
-  <ul>
-    <li>Recordatorios de citas próximas.</li>
-    <li>Confirmaciones o cambios en citas.</li>
-    <li>Mensajes del negocio relacionados con su cita.</li>
-  </ul>
-  <p>Puede desactivar las notificaciones push en cualquier momento desde <strong>Configuración del dispositivo → Notificaciones → Melon</strong>. La desactivación no afecta el funcionamiento general de la App.</p>
+  <h2 id="p13">13. Notificaciones</h2>
+  <p>La versión actual de la App <strong>no envía notificaciones push</strong>. Los avisos y recordatorios se muestran dentro de la App mientras está abierta, y la sincronización con el calendario del dispositivo es opcional y solo ocurre si usted la activa.</p>
+  <p>Si en el futuro se activan notificaciones push, se solicitará su consentimiento y se actualizará esta Política antes de enviarlas.</p>
 
   <!-- 14 -->
   <h2 id="p14">14. Cambios a esta Política</h2>
@@ -277,7 +273,7 @@
   <p>Si no recibe una respuesta satisfactoria, puede presentar una reclamación ante la autoridad de protección de datos competente en su país o jurisdicción.</p>
   <p>Para usuarios en EE.UU. (California): también puede contactar a la California Privacy Protection Agency (CPPA).</p>
   <p>Para usuarios en México: puede acudir al Instituto Nacional de Transparencia, Acceso a la Información y Protección de Datos Personales (INAI).</p>
-  <p style="margin-top:24px;font-size:0.8rem;color:#6b7280;">© 2026 Kazehanacloud / Diego Vargas Almengor. Todos los derechos reservados.</p>
+  <p class="footer-copy">© 2026 Kazehanacloud / Diego Vargas Almengor. Todos los derechos reservados.</p>
 </div>
 </body>
 </html>

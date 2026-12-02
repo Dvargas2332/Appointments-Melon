@@ -11,10 +11,11 @@ type AuthContextValue = {
   token: string | null;
   user: AuthUser | null;
   isLoading: boolean;
-  login: (email: string, password: string, kind?: UserKind) => Promise<void>;
-  loginWithTokens: (token: string, refreshToken?: string) => Promise<void>;
+  login: (email: string, password: string, kind?: UserKind, remember?: boolean) => Promise<void>;
+  loginWithTokens: (token: string, refreshToken?: string, remember?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<boolean>;
+  refreshUser: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -28,13 +29,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const hydrateUser = useCallback(async (nextToken: string) => {
     try {
       const data = await api.users.me(nextToken);
-      const kind = data?.kind === "client" || data?.kind === "business" ? (data.kind as UserKind) : null;
-      if (kind) {
+      if (data?.kind === "client" || data?.kind === "business") {
         setUser({
           id: data.id,
           email: data.email,
-          kind,
+          kind: data.kind,
           role: typeof data.role === "string" ? data.role : null,
+          name: typeof data.name === "string" ? data.name : null,
+          phone: typeof data.phone === "string" ? data.phone : null,
         });
         return;
       }
@@ -46,7 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const kind = kindClaim === "client" || kindClaim === "business" ? (kindClaim as UserKind) : null;
     if (kind) {
       setUser({
-        id: typeof claims?.sub === "string" ? claims.sub : "me",
+        id: typeof claims?.id === "string" ? claims.id : "me",
         email: typeof claims?.email === "string" ? claims.email : "",
         kind,
         role: null,
@@ -54,27 +56,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const persistTokens = useCallback(async (accessToken: string, refreshToken?: string) => {
-    setToken(accessToken);
-    await AsyncStorage.setItem(STORAGE_TOKEN, accessToken);
-    if (refreshToken) {
-      refreshTokenRef.current = refreshToken;
-      await AsyncStorage.setItem(STORAGE_REFRESH, refreshToken);
-    }
-  }, []);
+  const persistTokens = useCallback(
+    async (accessToken: string, refreshToken?: string, remember = true) => {
+      setToken(accessToken);
+      refreshTokenRef.current = refreshToken ?? null;
+      if (!remember) {
+        // Sin «recordarme» la sesión vive solo mientras la app está abierta.
+        await AsyncStorage.multiRemove([STORAGE_TOKEN, STORAGE_REFRESH]);
+        return;
+      }
+      await AsyncStorage.setItem(STORAGE_TOKEN, accessToken);
+      if (refreshToken) {
+        await AsyncStorage.setItem(STORAGE_REFRESH, refreshToken);
+      } else {
+        await AsyncStorage.removeItem(STORAGE_REFRESH);
+      }
+    },
+    [],
+  );
 
   const loginWithTokens = useCallback(
-    async (accessToken: string, refreshToken?: string) => {
-      await persistTokens(accessToken, refreshToken);
+    async (accessToken: string, refreshToken?: string, remember = true) => {
+      await persistTokens(accessToken, refreshToken, remember);
       await hydrateUser(accessToken);
     },
     [hydrateUser, persistTokens],
   );
 
   const login = useCallback(
-    async (email: string, password: string, kind?: UserKind) => {
+    async (email: string, password: string, kind?: UserKind, remember = true) => {
       const res = await api.auth.login(email, password, kind);
-      await loginWithTokens(res.token, res.refreshToken);
+      await loginWithTokens(res.token, res.refreshToken, remember);
     },
     [loginWithTokens],
   );
@@ -99,6 +111,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [logout, persistTokens]);
 
+  const refreshUser = useCallback(async () => {
+    if (!token) return;
+    await hydrateUser(token);
+  }, [hydrateUser, token]);
+
   // Restore session from storage on mount
   useEffect(() => {
     (async () => {
@@ -120,7 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [hydrateUser]);
 
   return (
-    <AuthContext.Provider value={{ token, user, isLoading, login, loginWithTokens, logout, refreshSession }}>
+    <AuthContext.Provider value={{ token, user, isLoading, login, loginWithTokens, logout, refreshSession, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

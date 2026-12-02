@@ -1,7 +1,173 @@
-import { Platform } from "react-native";
+import { Alert, Platform } from "react-native";
 import Constants from "expo-constants";
+import { getLocales } from "expo-localization";
 import { DateTime } from "luxon";
 import { Importance } from "../types";
+
+export { initialsFromName } from "../styles/theme";
+
+export const CURRENCY_OPTIONS: { code: string; label: string }[] = [
+  { code: "JPY", label: "Yen japonés (JPY)" },
+  { code: "USD", label: "Dólar estadounidense (USD)" },
+  { code: "CRC", label: "Colón costarricense (CRC)" },
+  { code: "MXN", label: "Peso mexicano (MXN)" },
+  { code: "GTQ", label: "Quetzal (GTQ)" },
+  { code: "HNL", label: "Lempira (HNL)" },
+  { code: "NIO", label: "Córdoba (NIO)" },
+  { code: "PAB", label: "Balboa (PAB)" },
+  { code: "COP", label: "Peso colombiano (COP)" },
+  { code: "PEN", label: "Sol peruano (PEN)" },
+  { code: "CLP", label: "Peso chileno (CLP)" },
+  { code: "ARS", label: "Peso argentino (ARS)" },
+  { code: "BOB", label: "Boliviano (BOB)" },
+  { code: "BRL", label: "Real brasileño (BRL)" },
+  { code: "DOP", label: "Peso dominicano (DOP)" },
+  { code: "UYU", label: "Peso uruguayo (UYU)" },
+  { code: "EUR", label: "Euro (EUR)" },
+  { code: "GBP", label: "Libra esterlina (GBP)" },
+  { code: "CHF", label: "Franco suizo (CHF)" },
+  { code: "CAD", label: "Dólar canadiense (CAD)" },
+  { code: "AUD", label: "Dólar australiano (AUD)" },
+  { code: "KRW", label: "Won surcoreano (KRW)" },
+  { code: "CNY", label: "Yuan chino (CNY)" },
+  { code: "HKD", label: "Dólar de Hong Kong (HKD)" },
+  { code: "TWD", label: "Nuevo dólar taiwanés (TWD)" },
+  { code: "SGD", label: "Dólar de Singapur (SGD)" },
+  { code: "THB", label: "Baht tailandés (THB)" },
+  { code: "VND", label: "Dong vietnamita (VND)" },
+  { code: "PHP", label: "Peso filipino (PHP)" },
+  { code: "IDR", label: "Rupia indonesia (IDR)" },
+  { code: "MYR", label: "Ringgit malasio (MYR)" },
+  { code: "INR", label: "Rupia india (INR)" },
+  { code: "AED", label: "Dirham (AED)" },
+  { code: "SAR", label: "Riyal saudí (SAR)" },
+];
+
+/** Moneda del dispositivo; sirve para proponer la del país al crear el negocio. */
+export const deviceCurrency = () => {
+  try {
+    const locale = getLocales()[0];
+    const code = locale?.currencyCode?.toUpperCase();
+    if (code && /^[A-Z]{3}$/.test(code)) return code;
+  } catch {
+    // sin soporte de locale: se usa el valor por defecto
+  }
+  return "JPY";
+};
+
+/** Importe con el símbolo delante y los decimales que corresponden a la moneda. */
+export const formatMoney = (amount: number, currency = "JPY") => {
+  const code = (currency || "JPY").toUpperCase();
+  try {
+    const formatter = new Intl.NumberFormat("es", {
+      style: "currency",
+      currency: code,
+      currencyDisplay: "narrowSymbol",
+    });
+    const parts = formatter.formatToParts(amount);
+    const symbol = parts.find((part) => part.type === "currency")?.value ?? code;
+    const rawNumber = parts
+      .filter((part) => part.type !== "currency")
+      .map((part) => part.value)
+      .join("")
+      .trim();
+    // El símbolo va delante y los miles se agrupan siempre con punto,
+    // también en importes de cuatro cifras (5.500, no 5500).
+    const [integerPart, decimalPart] = rawNumber.split(",");
+    const grouped = integerPart.replace(/\D/g, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return `${symbol}${grouped}${decimalPart === undefined ? "" : `,${decimalPart}`}`;
+  } catch {
+    return `${code} ${amount.toLocaleString("es")}`;
+  }
+};
+
+export const currencyLabel = (code: string) =>
+  CURRENCY_OPTIONS.find((option) => option.code === code)?.label ?? code;
+
+const hasDom = typeof window !== "undefined" && typeof window.alert === "function";
+
+export type ToastVariant = "success" | "error" | "info";
+export type ToastInput = { title: string; message?: string; variant?: ToastVariant };
+export type ConfirmInput = {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  destructive?: boolean;
+  onConfirm: () => void;
+};
+
+let toastListener: ((toast: ToastInput) => void) | null = null;
+let confirmListener: ((request: ConfirmInput) => void) | null = null;
+
+/** Lo usa la capa visual de la app para escuchar los avisos. */
+export const setOverlayListeners = (
+  toasts: ((toast: ToastInput) => void) | null,
+  confirms: ((request: ConfirmInput) => void) | null,
+) => {
+  toastListener = toasts;
+  confirmListener = confirms;
+};
+
+/** Aviso de la app; si la capa visual no está montada, cae al aviso del sistema. */
+export const notify = (title: string, message?: string, variant: ToastVariant = "info") => {
+  if (toastListener) {
+    toastListener({ title, message, variant });
+    return;
+  }
+  if (Platform.OS === "web" && hasDom) {
+    window.alert([title, message].filter(Boolean).join("\n\n"));
+    return;
+  }
+  Alert.alert(title, message);
+};
+
+/** Confirmación con dos botones; usa el diálogo de la app cuando está disponible. */
+export const confirmAction = (
+  title: string,
+  message: string,
+  confirmLabel: string,
+  onConfirm: () => void,
+  destructive = false,
+) => {
+  if (confirmListener) {
+    confirmListener({ title, message, confirmLabel, destructive, onConfirm });
+    return;
+  }
+  if (Platform.OS === "web" && hasDom && typeof window.confirm === "function") {
+    if (window.confirm(`${title}\n\n${message}`)) onConfirm();
+    return;
+  }
+  Alert.alert(title, message, [
+    { text: "Cancelar", style: "cancel" },
+    {
+      text: confirmLabel,
+      style: destructive ? "destructive" : "default",
+      onPress: onConfirm,
+    },
+  ]);
+};
+
+export const WEEKDAY_LABELS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+export const isValidTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+export const buildMonthGrid = (month: DateTime) => {
+  const first = month.startOf("month");
+  const monday = first.minus({ days: first.weekday - 1 });
+  return Array.from({ length: 42 }, (_, index) => monday.plus({ days: index }));
+};
+
+export const nextDays = (count: number, from: DateTime = DateTime.now()) =>
+  Array.from({ length: count }, (_, index) => from.startOf("day").plus({ days: index }));
+
+export const LEGAL_BASE_URL = (
+  (process.env.EXPO_PUBLIC_LEGAL_BASE_URL as string | undefined) || "https://68.233.124.190"
+).replace(/\/+$/, "");
+
+export const dayLabel = (date: DateTime, withYear = false) => {
+  const formatted = date.setLocale("es").toFormat(withYear ? "ccc d LLL yyyy" : "ccc d LLL");
+  return formatted ? formatted[0].toUpperCase() + formatted.slice(1) : date.toISODate() ?? "";
+};
 
 export const trimTrailingSlash = (value: string) => value.replace(/\/+$/, "");
 

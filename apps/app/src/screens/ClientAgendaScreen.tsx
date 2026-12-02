@@ -5,22 +5,39 @@ import {
   Pressable,
   ScrollView,
   ActivityIndicator,
-  Alert,
+  Platform,
   StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { DateTime } from "luxon";
-import { GestureHandlerRootView, Swipeable } from "react-native-gesture-handler";
+import { Swipeable } from "react-native-gesture-handler";
 import * as Calendar from "expo-calendar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../api/client";
-import { Section } from "../components/Section";
-import { sharedStyles, palette, importanceColors, importanceLabels, statusColor, prettyStatus } from "../styles/theme";
-import { formatDateTime, getErrorMessage, isoToday } from "../utils";
+import { sharedStyles, palette, importanceColors, importanceLabels, statusColor, statusLabel } from "../styles/theme";
+import { formatDateTime, confirmAction, getErrorMessage, notify } from "../utils";
 import { Activity, Appointment, Importance, ScheduleItem, ScheduleSource } from "../types";
 
 const STORAGE_ACTIVITIES = "melon_activities_v1";
+const STORAGE_CALENDAR_LINKS = "melon_calendar_links_v1";
+
+type CalendarEventLink = { eventId: string };
+
+async function getWritableCalendarId() {
+  try {
+    const fallback = await Calendar.getDefaultCalendarAsync();
+    if (fallback?.allowsModifications) return fallback.id;
+  } catch {
+    // Android puede no tener calendario por defecto configurado.
+  }
+
+  const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
+  const writable =
+    calendars.find((cal) => cal.allowsModifications && cal.isPrimary) ??
+    calendars.find((cal) => cal.allowsModifications);
+  return writable?.id ?? null;
+}
 
 type Props = {
   currentZone: string;
@@ -32,7 +49,7 @@ export function ClientAgendaScreen({ currentZone, onOpenPreview }: Props) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [customActivities, setCustomActivities] = useState<Activity[]>([]);
   const [deviceEvents, setDeviceEvents] = useState<Activity[]>([]);
-  const [deviceCalendarEnabled, setDeviceCalendarEnabled] = useState(true);
+  const [deviceCalendarEnabled] = useState(true);
   const [isSyncingCalendar, setIsSyncingCalendar] = useState(false);
   const [isAppointmentsLoading, setIsAppointmentsLoading] = useState(false);
   const [urgencyFilter, setUrgencyFilter] = useState<"all" | Importance>("all");
@@ -69,22 +86,103 @@ export function ClientAgendaScreen({ currentZone, onOpenPreview }: Props) {
 
   const syncDeviceCalendar = useCallback(async (silent = false) => {
     if (!deviceCalendarEnabled) return;
+    if (Platform.OS === "web") {
+      if (!silent) {
+        notify(
+          "Calendario",
+          "La sincronización con el calendario del teléfono solo está disponible en la app móvil.",
+          "info",
+        );
+      }
+      return;
+    }
     setIsSyncingCalendar(true);
     try {
       const perm = await Calendar.requestCalendarPermissionsAsync();
       if (perm.status !== "granted") {
-        if (!silent) Alert.alert("Permiso requerido", "Activa el acceso al calendario del dispositivo.");
+        if (!silent) {
+          notify(
+            "Permiso requerido",
+            "Activa el acceso al calendario del dispositivo para guardar tus citas.",
+            "info",
+          );
+        }
         return;
       }
+
+      const calendarId = await getWritableCalendarId();
+      if (!calendarId) {
+        if (!silent) {
+          notify("Calendario", "No encontramos un calendario editable en el teléfono.", "error");
+        }
+        return;
+      }
+
+      const rawLinks = await AsyncStorage.getItem(STORAGE_CALENDAR_LINKS);
+      let links: Record<string, CalendarEventLink> = {};
+      if (rawLinks) {
+        try {
+          links = JSON.parse(rawLinks) as Record<string, CalendarEventLink>;
+        } catch {
+          links = {};
+        }
+      }
+
+      const now = Date.now();
+      const isUpcoming = (apt: Appointment) =>
+        ["BOOKED", "CONFIRMED"].includes((apt.status || "").toUpperCase()) &&
+        new Date(apt.startAt).getTime() > now - 60 * 60 * 1000;
+
+      let created = 0;
+      let updated = 0;
+      let removed = 0;
+
+      for (const apt of appointments.filter(isUpcoming)) {
+        const startDate = new Date(apt.startAt);
+        const endDate = new Date(apt.endAt || startDate.getTime() + 30 * 60 * 1000);
+        const details = {
+          title: `Cita: ${apt.service?.name ?? "Melon"}`,
+          startDate,
+          endDate,
+          notes: `${apt.business?.name ?? "Melon"}\nReservado con Melon`,
+          timeZone: apt.business?.timezone,
+        };
+
+        const link = links[apt.id];
+        if (link) {
+          await Calendar.updateEventAsync(link.eventId, details);
+          updated += 1;
+        } else {
+          const eventId = await Calendar.createEventAsync(calendarId, details);
+          links[apt.id] = { eventId };
+          created += 1;
+        }
+      }
+
+      for (const aptId of Object.keys(links)) {
+        const apt = appointments.find((item) => item.id === aptId);
+        if (apt && isUpcoming(apt)) continue;
+        try {
+          await Calendar.deleteEventAsync(links[aptId].eventId);
+          removed += 1;
+        } catch {
+          // El evento ya se había borrado desde el teléfono.
+        }
+        delete links[aptId];
+      }
+
+      await AsyncStorage.setItem(STORAGE_CALENDAR_LINKS, JSON.stringify(links));
+
+      // Trae los eventos del teléfono, sin duplicar las citas que acabamos de guardar.
+      const ownEventIds = new Set(Object.values(links).map((link) => link.eventId));
       const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
-      const now = new Date();
-      const future = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
-      const events: Activity[] = [];
+      const horizonEnd = new Date(now + 90 * 24 * 60 * 60 * 1000);
+      const imported: Activity[] = [];
       for (const cal of calendars) {
-        const calEvents = await Calendar.getEventsAsync([cal.id], now, future);
+        const calEvents = await Calendar.getEventsAsync([cal.id], new Date(now), horizonEnd);
         calEvents.forEach((ev) => {
-          if (!ev.startDate) return;
-          events.push({
+          if (!ev.startDate || ownEventIds.has(ev.id)) return;
+          imported.push({
             id: `cal-${ev.id}`,
             title: ev.title || "Evento calendario",
             note: (ev.notes as string) || (ev.location as string) || undefined,
@@ -96,13 +194,21 @@ export function ClientAgendaScreen({ currentZone, onOpenPreview }: Props) {
           });
         });
       }
-      setDeviceEvents(events);
-    } catch {
-      if (!silent) Alert.alert("Calendario", "No se pudo sincronizar el calendario.");
+      setDeviceEvents(imported);
+
+      if (!silent) {
+        const parts = [`${created} nuevas`, `${updated} actualizadas`];
+        if (removed > 0) parts.push(`${removed} quitadas`);
+        notify("Calendario del teléfono", `Citas guardadas: ${parts.join(", ")}.`, "success");
+      }
+    } catch (err: unknown) {
+      if (!silent) {
+        notify("Calendario", getErrorMessage(err, "No se pudo sincronizar el calendario."), "error");
+      }
     } finally {
       setIsSyncingCalendar(false);
     }
-  }, [deviceCalendarEnabled]);
+  }, [appointments, deviceCalendarEnabled]);
 
   const scheduleItems = useMemo<ScheduleItem[]>(
     () => [
@@ -115,6 +221,7 @@ export function ClientAgendaScreen({ currentZone, onOpenPreview }: Props) {
         status: a.status || "PENDING",
         kind: "cita" as const,
         importance: "medium" as Importance,
+        zone: a.business?.timezone,
       })),
       ...customActivities.map((c) => ({
         source: "custom" as const,
@@ -156,62 +263,60 @@ export function ClientAgendaScreen({ currentZone, onOpenPreview }: Props) {
 
   const confirmCancelAppointment = useCallback(
     (id: string) => {
-      Alert.alert("Cancelar cita", "¿Quieres cancelar esta cita?", [
-        { text: "No", style: "cancel" },
-        {
-          text: "Sí",
-          style: "destructive",
-          onPress: async () => {
-            if (!token) return;
-            try {
-              await api.appointments.cancel(token, id);
-              await fetchAppointments();
-            } catch (err: unknown) {
-              Alert.alert("Error", getErrorMessage(err, "No se pudo cancelar la cita."));
-            }
-          },
+      confirmAction(
+        "Cancelar cita",
+        "¿Quieres cancelar esta cita?",
+        "Sí, cancelar",
+        async () => {
+          if (!token) return;
+          try {
+            await api.appointments.cancel(token, id);
+            await fetchAppointments();
+          } catch (err: unknown) {
+            notify("Error", getErrorMessage(err, "No se pudo cancelar la cita."), "error");
+          }
         },
-      ]);
+        true,
+      );
     },
     [fetchAppointments, token],
   );
 
   const confirmDeleteCustomReminder = useCallback(
     (id: string) => {
-      Alert.alert("Eliminar actividad", "¿Quieres eliminar esta actividad?", [
-        { text: "No", style: "cancel" },
-        {
-          text: "Sí",
-          style: "destructive",
-          onPress: () => {
-            setCustomActivities((prev) => {
-              const next = prev.filter((a) => a.id !== id);
-              AsyncStorage.setItem(STORAGE_ACTIVITIES, JSON.stringify(next)).catch(() => undefined);
-              return next;
-            });
-          },
+      confirmAction(
+        "Eliminar actividad",
+        "¿Quieres eliminar esta actividad?",
+        "Eliminar",
+        () => {
+          setCustomActivities((prev) => {
+            const next = prev.filter((a) => a.id !== id);
+            AsyncStorage.setItem(STORAGE_ACTIVITIES, JSON.stringify(next)).catch(() => undefined);
+            return next;
+          });
         },
-      ]);
+        true,
+      );
     },
     [],
   );
 
   return (
-    <View style={sharedStyles.card}>
-      <Section title="Mi agenda">
-        <View style={sharedStyles.rowBetween}>
-          <Pressable
-            style={({ pressed }) => [styles.syncButton, pressed && sharedStyles.pressed]}
-            onPress={() => syncDeviceCalendar(false)}
-            disabled={isSyncingCalendar || !deviceCalendarEnabled}
-          >
-            <Text style={sharedStyles.buttonText}>
-              {!deviceCalendarEnabled ? "Calendario desactivado" : isSyncingCalendar ? "Sincronizando..." : "Sincronizar"}
-            </Text>
-          </Pressable>
-        </View>
+    <View style={{ gap: 12 }}>
+      <View style={sharedStyles.rowBetween}>
+        <Text style={styles.sectionTitle}>Próximas citas</Text>
+        <Pressable
+          style={({ pressed }) => [styles.syncButton, pressed && sharedStyles.pressed]}
+          onPress={() => syncDeviceCalendar(false)}
+          disabled={isSyncingCalendar || !deviceCalendarEnabled}
+        >
+          <Text style={sharedStyles.buttonText}>
+            {!deviceCalendarEnabled ? "Calendario desactivado" : isSyncingCalendar ? "Sincronizando..." : "Sincronizar"}
+          </Text>
+        </Pressable>
+      </View>
 
-        <View style={[sharedStyles.row, { marginTop: 10 }]}>
+        <View style={sharedStyles.tabRow}>
           {([
             { key: "all", label: "Todas" },
             { key: "high", label: "Alta" },
@@ -219,18 +324,15 @@ export function ClientAgendaScreen({ currentZone, onOpenPreview }: Props) {
             { key: "low", label: "Baja" },
           ] as const).map((opt) => {
             const active = urgencyFilter === opt.key;
-            const tone =
-              opt.key === "high" ? importanceColors.high
-              : opt.key === "medium" ? importanceColors.medium
-              : opt.key === "low" ? importanceColors.low
-              : palette.accent;
             return (
               <Pressable
                 key={opt.key}
-                style={[sharedStyles.chip, active && { backgroundColor: tone, borderColor: tone }]}
+                style={[sharedStyles.tabButton, active && sharedStyles.tabButtonActive]}
                 onPress={() => setUrgencyFilter(opt.key)}
               >
-                <Text style={[styles.chipText, active && { color: "#fff", fontWeight: "800" }]}>{opt.label}</Text>
+                <Text style={[sharedStyles.tabText, active && sharedStyles.tabTextActive]}>
+                  {opt.label}
+                </Text>
               </Pressable>
             );
           })}
@@ -240,45 +342,51 @@ export function ClientAgendaScreen({ currentZone, onOpenPreview }: Props) {
 
         <ScrollView
           style={styles.agendaListScroll}
-          contentContainerStyle={{ gap: 10, paddingBottom: 6 }}
+          contentContainerStyle={{ paddingBottom: 2 }}
           nestedScrollEnabled
           showsVerticalScrollIndicator
         >
-          {filteredSchedule.map((item) => {
+          {filteredSchedule.map((item, index) => {
             const isDevice = item.source === "device";
             const urgencyTone =
               item.kind === "manual" ? importanceColors[item.importance || "medium"] : statusColor(item.status);
             const tone = isDevice ? "#9ca3af" : urgencyTone;
             const isCustomReminder = item.source === "custom";
             const isAppointment = item.source === "appointment";
+            const canCancel =
+              isAppointment && ["BOOKED", "CONFIRMED"].includes((item.status || "").toUpperCase());
 
             const card = (
               <Pressable
                 style={({ pressed }) => [
                   styles.sessionRow,
-                  { borderLeftWidth: 6, borderLeftColor: tone },
+                  index === filteredSchedule.length - 1 && styles.sessionRowLast,
                   pressed && sharedStyles.pressed,
                 ]}
                 onPress={() => onOpenPreview(item.source, item.id)}
               >
                 <View style={{ flex: 1, gap: 4 }}>
                   <View style={sharedStyles.rowBetween}>
-                    <Text style={styles.sessionTitle}>{item.title}</Text>
-                    <View style={[styles.importanceDot, { backgroundColor: tone }]} />
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
+                      <View style={[styles.importanceDot, { backgroundColor: tone }]} />
+                      <Text style={styles.sessionTitle} numberOfLines={1}>{item.title}</Text>
+                    </View>
+                    {isAppointment && (
+                      <Text style={[styles.statusText, { color: statusColor(item.status) }]}>
+                        {statusLabel(item.status)}
+                      </Text>
+                    )}
                   </View>
                   <Text style={sharedStyles.hint}>{item.subtitle}</Text>
-                  <Text style={sharedStyles.hint}>{formatDateTime(item.startAt, currentZone)}</Text>
+                  <Text style={sharedStyles.hint}>
+                    {formatDateTime(item.startAt, item.zone || currentZone)}
+                  </Text>
                 </View>
-                <View style={{ alignItems: "flex-end", gap: 6 }}>
-                  {item.kind === "manual" && (
-                    <View style={[styles.tag, { borderColor: tone, backgroundColor: `${tone}22` }]}>
-                      <Text style={[styles.tagText, { color: tone }]}>{importanceLabels[item.importance || "medium"]}</Text>
-                    </View>
-                  )}
-                  <View style={[styles.tag, { borderColor: statusColor(item.status) }]}>
-                    <Text style={[styles.tagText, { color: statusColor(item.status) }]}>{prettyStatus(item.status)}</Text>
-                  </View>
-                </View>
+                {item.kind === "manual" && (
+                  <Text style={[styles.importanceText, { color: tone }]}>
+                    {importanceLabels[item.importance || "medium"]}
+                  </Text>
+                )}
               </Pressable>
             );
 
@@ -288,13 +396,15 @@ export function ClientAgendaScreen({ currentZone, onOpenPreview }: Props) {
                   <Swipeable
                     renderRightActions={() =>
                       isAppointment ? (
-                        <Pressable
-                          style={({ pressed }) => [styles.swipeCancel, pressed && sharedStyles.pressed]}
-                          onPress={() => confirmCancelAppointment(item.id)}
-                        >
-                          <Ionicons name="close-circle-outline" size={22} color="#fff" />
-                          <Text style={styles.swipeActionText}>Cancelar</Text>
-                        </Pressable>
+                        canCancel ? (
+                          <Pressable
+                            style={({ pressed }) => [styles.swipeCancel, pressed && sharedStyles.pressed]}
+                            onPress={() => confirmCancelAppointment(item.id)}
+                          >
+                            <Ionicons name="close-circle-outline" size={22} color="#fff" />
+                            <Text style={styles.swipeActionText}>Cancelar</Text>
+                          </Pressable>
+                        ) : null
                       ) : (
                         <Pressable
                           style={({ pressed }) => [styles.swipeDelete, pressed && sharedStyles.pressed]}
@@ -318,50 +428,44 @@ export function ClientAgendaScreen({ currentZone, onOpenPreview }: Props) {
             );
           })}
           {!filteredSchedule.length && !isAppointmentsLoading && (
-            <Text style={sharedStyles.label}>Sin actividades ni citas agendadas.</Text>
+            <Text style={styles.empty}>Sin actividades ni citas agendadas.</Text>
           )}
         </ScrollView>
-      </Section>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  syncButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: palette.accent,
+  syncButton: { paddingVertical: 4, paddingHorizontal: 2 },
+  sectionTitle: { fontSize: 17, fontWeight: "600", color: palette.text },
+  agendaListScroll: {
+    maxHeight: 500,
     backgroundColor: palette.card,
+    borderWidth: 1,
+    borderColor: palette.border,
+    borderRadius: 12,
+    overflow: "hidden",
   },
-  chipText: { fontSize: 12, color: palette.text },
-  agendaListScroll: { maxHeight: 500 },
   sessionRow: {
     flexDirection: "row",
     padding: 12,
-    borderRadius: 12,
     backgroundColor: palette.card,
-    borderWidth: 1,
-    borderColor: palette.border,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.separator,
     gap: 10,
+    alignItems: "center",
   },
-  sessionTitle: { fontSize: 14, fontWeight: "700", color: palette.text },
-  importanceDot: { width: 10, height: 10, borderRadius: 5 },
-  tag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: palette.border,
-  },
-  tagText: { fontSize: 11, fontWeight: "600" },
+  sessionRowLast: { borderBottomWidth: 0 },
+  sessionTitle: { fontSize: 15, fontWeight: "500", color: palette.text },
+  statusText: { fontSize: 12, fontWeight: "500" },
+  importanceText: { fontSize: 12, fontWeight: "500" },
+  importanceDot: { width: 8, height: 8, borderRadius: 4 },
+  empty: { padding: 14, fontSize: 14, color: palette.muted },
   swipeDelete: {
     backgroundColor: palette.danger,
     alignItems: "center",
     justifyContent: "center",
-    width: 80,
-    borderRadius: 12,
+    width: 84,
     gap: 4,
     padding: 8,
   },
@@ -369,10 +473,9 @@ const styles = StyleSheet.create({
     backgroundColor: palette.warning,
     alignItems: "center",
     justifyContent: "center",
-    width: 80,
-    borderRadius: 12,
+    width: 84,
     gap: 4,
     padding: 8,
   },
-  swipeActionText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+  swipeActionText: { color: "#fff", fontSize: 12, fontWeight: "600" },
 });

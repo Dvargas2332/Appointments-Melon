@@ -43,7 +43,20 @@
         }
       ],
       "expo-web-browser",
-      "expo-font"
+      "expo-font",
+      "expo-localization",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Melon usa tu calendario para guardar tus citas y mantenerlas actualizadas."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Melon usa tus fotos para el logo de tu negocio."
+        }
+      ]
     ],
     "extra": {
       "eas": {

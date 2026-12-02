@@ -4,42 +4,42 @@ import {
   Text,
   TextInput,
   Pressable,
-  ScrollView,
   ActivityIndicator,
-  Alert,
-  ImageBackground,
+  Image,
+  Linking,
+  ScrollView,
   StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
-import { useAuth } from "../context/AuthContext";
-import { api } from "../api/client";
-import { Section } from "../components/Section";
+import { api, BusinessRecord } from "../api/client";
 import { sharedStyles, palette } from "../styles/theme";
-import { getErrorMessage, getCountryDisplayName, isoToday, initialsFromName } from "../utils";
-import { Business, DeviceLocationInfo } from "../types";
+import { getErrorMessage, getCountryDisplayName, initialsFromName, notify } from "../utils";
+import { DeviceLocationInfo } from "../types";
+import { LocationPermissionSheet } from "./LocationPermissionSheet";
 
 type Props = {
-  onBookBusiness: (business: Business) => void;
+  onBookBusiness: (business: BusinessRecord) => void;
 };
 
 export function ClientHomeScreen({ onBookBusiness }: Props) {
-  const { token } = useAuth();
-  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [businesses, setBusinesses] = useState<BusinessRecord[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [deviceLocation, setDeviceLocation] = useState<DeviceLocationInfo | null>(null);
-  const [locationPermissionStatus, setLocationPermissionStatus] = useState<Location.PermissionStatus | "unknown">("unknown");
-  const [locationError, setLocationError] = useState("");
+  const [canAskLocationAgain, setCanAskLocationAgain] = useState(true);
+  const [showLocationSheet, setShowLocationSheet] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const fetchBusinesses = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const data = await api.businesses.list();
-      setBusinesses(data as Business[]);
-    } catch {
-      // silently fail
+      setBusinesses(data);
+    } catch (err) {
+      setLoadError(getErrorMessage(err, "No se pudieron cargar los negocios."));
     } finally {
       setIsLoading(false);
     }
@@ -49,13 +49,18 @@ export function ClientHomeScreen({ onBookBusiness }: Props) {
     fetchBusinesses();
   }, [fetchBusinesses]);
 
-  const detectLocation = useCallback(async () => {
+  const detectLocation = useCallback(async (askPermission = true) => {
     setIsLocating(true);
-    setLocationError("");
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      setLocationPermissionStatus(permission.status);
-      if (permission.status !== "granted") throw new Error("Permiso de ubicación denegado.");
+      let permission = await Location.getForegroundPermissionsAsync();
+      if (permission.status !== "granted" && askPermission) {
+        permission = await Location.requestForegroundPermissionsAsync();
+      }
+         setCanAskLocationAgain(permission.canAskAgain);
+      if (permission.status !== "granted") {
+        if (askPermission) setShowLocationSheet(true);
+        return;
+      }
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const geo = await Location.reverseGeocodeAsync({ latitude: position.coords.latitude, longitude: position.coords.longitude });
       const first = geo[0];
@@ -69,12 +74,28 @@ export function ClientHomeScreen({ onBookBusiness }: Props) {
         timezone,
       });
     } catch (err: unknown) {
-      const msg = getErrorMessage(err, "No se pudo obtener la ubicación.");
-      setLocationError(msg);
+      notify("Ubicación", getErrorMessage(err, "No se pudo obtener la ubicación."), "error");
     } finally {
       setIsLocating(false);
     }
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const permission = await Location.getForegroundPermissionsAsync();
+      if (!active) return;
+         setCanAskLocationAgain(permission.canAskAgain);
+      if (permission.status === "granted") {
+        detectLocation(false);
+      } else if (permission.status === "undetermined") {
+        setShowLocationSheet(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [detectLocation]);
 
   const filteredBusinesses = useMemo(() => {
     if (!searchTerm.trim()) return businesses;
@@ -84,189 +105,203 @@ export function ClientHomeScreen({ onBookBusiness }: Props) {
     );
   }, [businesses, searchTerm]);
 
+  const sections = useMemo(() => {
+    const map = new Map<string, BusinessRecord[]>();
+    filteredBusinesses.forEach((business) => {
+      const key = (business.category || "").trim() || "Otros";
+      const list = map.get(key);
+      if (list) list.push(business);
+      else map.set(key, [business]);
+    });
+    return Array.from(map, ([title, items]) => ({ title, items }));
+  }, [filteredBusinesses]);
+
+  const locationLabel = deviceLocation
+    ? `${deviceLocation.region ? `${deviceLocation.region}, ` : ""}${deviceLocation.country || "Detectada"}`
+    : isLocating
+      ? "Detectando…"
+      : "Sin ubicación";
+
   return (
     <>
-      <View style={sharedStyles.card}>
-        <Section title="Buscar negocios">
+      <View style={styles.searchCard}>
+        <View style={styles.searchRow}>
+          <Ionicons name="search" size={17} color={palette.muted} />
           <TextInput
-            style={sharedStyles.input}
+            style={styles.searchInput}
             value={searchTerm}
             onChangeText={setSearchTerm}
-            placeholder="Busca por nombre de empresa o tipo de servicio"
+            placeholder="Buscar negocio o servicio"
+            placeholderTextColor={palette.muted}
+            autoCorrect={false}
           />
-          <View style={styles.locationBar}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.locationBarTitle}>Ubicación actual</Text>
-              <Text style={styles.locationBarText}>
-                {deviceLocation
-                  ? `${deviceLocation.region ? `${deviceLocation.region}, ` : ""}${deviceLocation.country || "Detectada"}`
-                  : locationPermissionStatus === "denied"
-                    ? "Permiso denegado"
-                    : isLocating
-                      ? "Detectando ubicación..."
-                      : "Sin ubicación detectada"}
-              </Text>
-            </View>
-            <Pressable
-              style={({ pressed }) => [styles.locationRefreshButton, pressed && sharedStyles.pressed]}
-              onPress={detectLocation}
-            >
-              <Ionicons name="locate-outline" size={16} color="#fff" />
-              <Text style={styles.locationRefreshText}>{isLocating ? "Buscando" : "Actualizar"}</Text>
+          {!!searchTerm && (
+            <Pressable onPress={() => setSearchTerm("")} hitSlop={8} accessibilityLabel="Limpiar búsqueda">
+              <Ionicons name="close-circle" size={17} color={palette.chevron} />
+            </Pressable>
+          )}
+        </View>
+
+        <View style={styles.separator} />
+
+        <View style={styles.locationRow}>
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text style={styles.locationTitle}>Ubicación</Text>
+            <Text style={styles.locationValue}>{locationLabel}</Text>
+          </View>
+          <Pressable
+            onPress={() => (deviceLocation ? detectLocation(true) : setShowLocationSheet(true))}
+            disabled={isLocating}
+            hitSlop={8}
+          >
+            <Text style={styles.locationAction}>
+              {isLocating ? "Buscando…" : deviceLocation ? "Actualizar" : "Permitir"}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View>
+        {isLoading && (
+          <View style={styles.stateRow}>
+            <ActivityIndicator color={palette.accent} />
+          </View>
+        )}
+
+        {!!loadError && (
+          <View style={[styles.stateRow, { flexDirection: "row", gap: 8 }]}>
+            <Text style={sharedStyles.errorText}>{loadError}</Text>
+            <Pressable onPress={fetchBusinesses} hitSlop={6}>
+              <Text style={styles.retryText}>Reintentar</Text>
             </Pressable>
           </View>
-          {!!locationError && <Text style={sharedStyles.errorText}>{locationError}</Text>}
-        </Section>
-      </View>
+        )}
 
-      <View style={sharedStyles.card}>
-        <Section title="Destacados">
-          <ScrollView
-            horizontal
-            nestedScrollEnabled
-            keyboardShouldPersistTaps="handled"
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 12 }}
-          >
-            {isLoading && <ActivityIndicator color={palette.accent} />}
-            {filteredBusinesses.slice(0, 5).map((b) => (
-              <Pressable
-                key={b.id}
-                style={styles.highlightCard}
-                onPress={() => onBookBusiness(b)}
-              >
-                {b.owner?.avatarUrl ? (
-                  <ImageBackground source={{ uri: b.owner.avatarUrl }} style={styles.businessCardBackground} imageStyle={styles.businessCardBackgroundImage}>
-                    <View style={styles.businessCardOverlay} />
-                    <View style={styles.businessCardContent}>
-                      <Text style={styles.businessCardTitle}>{b.name}</Text>
-                      <Text style={styles.businessCardSubtitle}>{b.category || "Sin categoría"}</Text>
+        {!isLoading && !loadError && sections.map((section) => (
+          <View key={section.title} style={styles.section}>
+            <Text style={styles.sectionHeader}>{section.title}</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.carousel}
+            >
+              {section.items.map((business) => (
+                <Pressable
+                  key={business.id}
+                  style={styles.card}
+                  onPress={() => onBookBusiness(business)}
+                  accessibilityLabel={`Reservar en ${business.name}`}
+                >
+                  {business.logoUrl ? (
+                    <Image source={{ uri: business.logoUrl }} style={styles.cardLogo} />
+                  ) : (
+                    <View style={[styles.cardLogo, styles.cardLogoFallback]}>
+                      <Text style={styles.cardLogoText}>
+                        {initialsFromName(business.name)}
+                      </Text>
                     </View>
-                  </ImageBackground>
-                ) : (
-                  <View style={styles.businessCardContent}>
-                    <View style={styles.businessLogoFallback}>
-                      <Text style={styles.businessLogoText}>{initialsFromName(b.name)}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.highlightTitle}>{b.name}</Text>
-                      <Text style={sharedStyles.hint}>{b.category || "Sin categoría"}</Text>
-                    </View>
+                  )}
+                  <View style={styles.cardInfo}>
+                    <Text style={styles.cardName} numberOfLines={1}>{business.name}</Text>
+                    <Text style={styles.cardCategory} numberOfLines={1}>
+                      {business.category || "Sin categoría"}
+                    </Text>
                   </View>
-                )}
-              </Pressable>
-            ))}
-            {!filteredBusinesses.length && !isLoading && <Text style={sharedStyles.label}>Aún sin negocios destacados.</Text>}
-          </ScrollView>
-        </Section>
-      </View>
-
-      <View style={sharedStyles.card}>
-        <Section title="Explorar negocios">
-          <View style={styles.gridCards}>
-            {filteredBusinesses.map((b) => (
-              <Pressable
-                key={b.id}
-                style={styles.squareCard}
-                onPress={() => onBookBusiness(b)}
-              >
-                {b.owner?.avatarUrl ? (
-                  <ImageBackground source={{ uri: b.owner.avatarUrl }} style={styles.squareCardBackground} imageStyle={styles.businessCardBackgroundImage}>
-                    <View style={styles.businessCardOverlay} />
-                    <View style={styles.squareCardContent}>
-                      <Text style={styles.businessCardTitle} numberOfLines={1}>{b.name}</Text>
-                      <Text style={styles.businessCardSubtitle} numberOfLines={1}>{b.category || "Sin categoría"}</Text>
-                    </View>
-                  </ImageBackground>
-                ) : (
-                  <View style={styles.squareCardContent}>
-                    <View style={styles.businessLogoFallbackSm}>
-                      <Text style={styles.businessLogoTextSm}>{initialsFromName(b.name)}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.highlightTitle} numberOfLines={1}>{b.name}</Text>
-                      <Text style={sharedStyles.hint} numberOfLines={1}>{b.category || "Sin categoría"}</Text>
-                    </View>
-                  </View>
-                )}
-              </Pressable>
-            ))}
-            {!filteredBusinesses.length && !isLoading && <Text style={sharedStyles.label}>No se encontraron negocios.</Text>}
+                </Pressable>
+              ))}
+            </ScrollView>
           </View>
-        </Section>
+        ))}
+
+        {!filteredBusinesses.length && !isLoading && !loadError && (
+          <Text style={styles.empty}>No se encontraron negocios.</Text>
+        )}
       </View>
+
+      {showLocationSheet && (
+        <LocationPermissionSheet
+          canAskAgain={canAskLocationAgain}
+          onAllow={() => {
+            setShowLocationSheet(false);
+            detectLocation(true);
+          }}
+          onClose={() => setShowLocationSheet(false)}
+          onOpenSettings={() => {
+            setShowLocationSheet(false);
+            Linking.openSettings();
+          }}
+        />
+      )}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  locationBar: {
-    marginTop: 4,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: palette.accentSoft,
+  searchCard: {
+    backgroundColor: palette.card,
     borderWidth: 1,
     borderColor: palette.border,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    minHeight: 44,
+  },
+  searchInput: { flex: 1, fontSize: 15, color: palette.text, paddingVertical: 8 },
+  separator: { height: 1, backgroundColor: palette.separator, marginLeft: 12 },
+  locationRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  locationBarTitle: { fontSize: 12, fontWeight: "700", color: palette.text },
-  locationBarText: { fontSize: 13, color: palette.muted, marginTop: 2 },
-  locationRefreshButton: {
-    flexDirection: "row",
-    gap: 4,
-    alignItems: "center",
-    backgroundColor: palette.accent,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+  locationTitle: { fontSize: 12, color: palette.muted },
+  locationValue: { fontSize: 15, color: palette.text },
+  locationAction: { fontSize: 14, color: palette.accentLink, fontWeight: "500" },
+  sectionHeader: {
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.3,
+    color: palette.muted,
+    textTransform: "uppercase",
+    marginLeft: 4,
+    marginBottom: 8,
   },
-  locationRefreshText: { color: "#fff", fontSize: 12, fontWeight: "600" },
-  highlightCard: {
-    width: 160,
-    height: 110,
-    borderRadius: 14,
-    overflow: "hidden",
+  section: { marginBottom: 18 },
+  carousel: { gap: 12, paddingVertical: 2, paddingRight: 4 },
+  card: {
+    width: 152,
+    height: 152,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.card,
-  },
-  businessCardBackground: { flex: 1 },
-  businessCardBackgroundImage: { borderRadius: 14 },
-  businessCardOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.38)", borderRadius: 14 },
-  businessCardContent: { flex: 1, padding: 10, justifyContent: "flex-end", flexDirection: "row", alignItems: "center", gap: 10 },
-  businessCardTitle: { color: "#fff", fontWeight: "700", fontSize: 13 },
-  businessCardSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: 11 },
-  businessLogoFallback: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: palette.accentSoft,
     alignItems: "center",
     justifyContent: "center",
+    padding: 12,
+    gap: 10,
   },
-  businessLogoText: { fontWeight: "700", color: palette.accent, fontSize: 16 },
-  highlightTitle: { fontWeight: "700", fontSize: 13, color: palette.text },
-  gridCards: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  squareCard: {
-    width: "47%",
-    height: 100,
-    borderRadius: 12,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: palette.border,
-    backgroundColor: palette.card,
+  cardLogo: {
+    width: 72,
+    height: 72,
+    borderRadius: 20,
+    backgroundColor: palette.fill,
   },
-  squareCardBackground: { flex: 1 },
-  squareCardContent: { flex: 1, padding: 8, justifyContent: "flex-end", flexDirection: "row", alignItems: "center", gap: 8 },
-  businessLogoFallbackSm: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: palette.accentSoft,
+  cardLogoFallback: {
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: palette.accentSoft,
   },
-  businessLogoTextSm: { fontWeight: "700", color: palette.accent, fontSize: 13 },
+  cardLogoText: { fontSize: 24, fontWeight: "700", color: palette.accentLink },
+  cardInfo: { alignItems: "center", gap: 2, alignSelf: "stretch" },
+  cardName: { fontSize: 14, fontWeight: "700", color: palette.text, textAlign: "center" },
+  cardCategory: { fontSize: 11, color: palette.muted, textAlign: "center" },
+  stateRow: { padding: 14 },
+  retryText: { fontSize: 13, color: palette.accentLink, fontWeight: "500" },
+  empty: { padding: 14, fontSize: 14, color: palette.muted },
 });

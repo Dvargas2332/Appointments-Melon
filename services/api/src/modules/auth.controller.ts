@@ -12,10 +12,18 @@ const loginSchema = z.object({
 const oauthExchangeSchema = z.object({
   accessToken: z.string().min(1).optional(),
   idToken: z.string().min(1).optional(),
-  provider: z.enum(["kazehana", "google", "apple", "line", "x"]).optional(),
+  provider: z.enum(["kazehana", "google", "apple", "line", "x", "facebook"]).optional(),
   kind: z.enum(["client", "business"]).optional(),
   email: z.string().email().optional(),
   name: z.string().min(1).optional(),
+});
+
+const oauthCodeSchema = z.object({
+  provider: z.enum(["google", "apple", "x", "facebook"]),
+  code: z.string().min(1),
+  redirectUri: z.string().url(),
+  codeVerifier: z.string().min(1).optional(),
+  kind: z.enum(["client", "business"]).optional(),
 });
 
 const forgotPasswordSchema = z.object({
@@ -48,6 +56,19 @@ export class AuthController {
     try {
       const input = oauthExchangeSchema.parse(body);
       return this.auth.exchangeOAuth(input);
+    } catch (err) {
+      if (err instanceof ZodError) {
+        throw new BadRequestException(err.issues);
+      }
+      throw err;
+    }
+  }
+
+  @Post("oauth/code")
+  exchangeCode(@Body() body: unknown) {
+    try {
+      const input = oauthCodeSchema.parse(body);
+      return this.auth.exchangeOAuthCode(input);
     } catch (err) {
       if (err instanceof ZodError) {
         throw new BadRequestException(err.issues);

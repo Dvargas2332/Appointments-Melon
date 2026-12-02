@@ -3,17 +3,23 @@ import { z, ZodError } from "zod";
 import { BookingService } from "../services/booking.service";
 import { AuthGuard, RequestWithUser } from "./auth.guard";
 
+const passwordSchema = z
+  .string()
+  .min(8, "La contraseña debe tener al menos 8 caracteres")
+  .regex(/[A-Z]/, "La contraseña debe tener al menos una letra mayúscula")
+  .regex(/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/, "La contraseña debe tener al menos un símbolo");
+
 const clientSchema = z.object({
   name: z.string().min(1).optional(),
   email: z.string().email(),
-  password: z.string().min(4),
+  password: passwordSchema,
   phone: z.string().optional(),
 });
 
 const businessUserSchema = z.object({
   name: z.string().min(1).optional(),
   email: z.string().email(),
-  password: z.string().min(4),
+  password: passwordSchema,
   phone: z.string().optional(),
   role: z.enum(["BUSINESS_OWNER", "STAFF"]).default("BUSINESS_OWNER"),
 });
@@ -39,12 +45,13 @@ const profileSchema = z.object({
   visibility: z.boolean().optional(),
   notifyApp: z.boolean().optional(),
   notifyEmail: z.boolean().optional(),
+  notifySms: z.boolean().optional(),
   email: z.preprocess(emptyToUndefined, z.string().email().optional()),
   currentPassword: z.preprocess(emptyToUndefined, z.string().optional()),
   newPassword: z
     .preprocess(
       emptyToUndefined,
-      z.string().min(6).regex(/[A-Z]/, "Debe tener mayúscula").regex(/[0-9]/, "Debe tener números").optional(),
+      z.string().min(8, "Mínimo 8 caracteres").regex(/[A-Z]/, "Debe tener mayúscula").regex(/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/, "Debe tener un símbolo").optional(),
     ),
   nombre: z.preprocess(emptyToNull, z.string().min(1).nullable().optional()),
   telefono: z.preprocess(emptyToNull, z.string().min(1).nullable().optional()),
@@ -65,6 +72,12 @@ const activitySchema = z.object({
   kind: z.string().min(1),
   startAt: z.string().min(1),
   importance: z.string().optional(),
+});
+
+const deleteAccountSchema = z.object({
+  password: z.string().min(1, "Se requiere la contraseña para eliminar la cuenta"),
+  reason: z.string().min(1).max(64),
+  comment: z.string().max(500).optional(),
 });
 
 @Controller("users")
@@ -112,6 +125,7 @@ export class UsersController {
         visibility: input.visibility,
         notifyApp: input.notifyApp,
         notifyEmail: input.notifyEmail,
+        notifySms: input.notifySms,
         email: input.email ?? input.correo,
         currentPassword: input.currentPassword ?? input.passwordActual ?? input.contrasenaActual,
         newPassword: input.newPassword ?? input.passwordNueva ?? input.contrasenaNueva ?? input.password,
@@ -126,9 +140,11 @@ export class UsersController {
   @UseGuards(AuthGuard)
   @Delete("me")
   deleteAccount(@Req() req: RequestWithUser, @Body() body: unknown) {
-    const { password } = (body ?? {}) as { password?: string };
-    if (!password) throw new BadRequestException("Se requiere la contraseña para eliminar la cuenta");
-    return this.booking.deleteAccount(req.user.id, req.user.kind, password);
+    const input = deleteAccountSchema.parse(body);
+    return this.booking.deleteAccount(req.user.id, req.user.kind, input.password, {
+      reason: input.reason,
+      comment: input.comment,
+    });
   }
 
   @UseGuards(AuthGuard)

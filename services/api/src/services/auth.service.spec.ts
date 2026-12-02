@@ -4,7 +4,7 @@ jest.mock("jose", () => ({
   jwtVerify: jest.fn(),
 }));
 
-import { UnauthorizedException, BadRequestException } from "@nestjs/common";
+import { UnauthorizedException } from "@nestjs/common";
 import { AuthService } from "./auth.service";
 import { PrismaService } from "./prisma.service";
 import * as bcryptjs from "bcryptjs";
@@ -157,7 +157,7 @@ describe("AuthService.refreshAccessToken", () => {
 });
 
 describe("AuthService.forgotPassword", () => {
-  it("returns ok:true regardless of whether email exists", async () => {
+  it("returns ok:true without revealing whether the email exists", async () => {
     const prisma = makePrisma();
     (prisma.userClient.findUnique as jest.Mock).mockResolvedValue(null);
     (prisma.userBusiness.findUnique as jest.Mock).mockResolvedValue(null);
@@ -167,5 +167,6 @@ describe("AuthService.forgotPassword", () => {
 
     expect(result.ok).toBe(true);
     expect(typeof result.message).toBe("string");
+    expect(result).not.toHaveProperty("userExists");
   });
 });

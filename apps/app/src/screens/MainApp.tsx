@@ -1,13 +1,5 @@
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  Image,
-  StyleSheet,
-  ActivityIndicator,
-} from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -18,22 +10,46 @@ import { ClientHomeScreen } from "./ClientHomeScreen";
 import { ClientAgendaScreen } from "./ClientAgendaScreen";
 import { BusinessScreen } from "./BusinessScreen";
 import { AccountScreen } from "./AccountScreen";
+import { InfoScreen } from "./InfoScreen";
+import { BookingSheet } from "./BookingSheet";
+import { NotificationSheet } from "./NotificationSheet";
 import { sharedStyles, palette } from "../styles/theme";
-import { initialsFromName, resolveTimezone } from "../utils";
-import { Business, ScheduleSource } from "../types";
+import { resolveTimezone } from "../utils";
+import { api, BusinessRecord } from "../api/client";
 
 type ClientTab = "home" | "agenda";
 
 export function MainApp() {
-  const { user, logout, isLoading } = useAuth();
+  const { user, token, isLoading } = useAuth();
   const [clientTab, setClientTab] = useState<ClientTab>("home");
-  const [avatarUri, setAvatarUri] = useState<string | null>(null);
-  const [showMenu, setShowMenu] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [accountSection, setAccountSection] = useState<"main" | "delete">("main");
+  const [editBusinessRequest, setEditBusinessRequest] = useState(0);
+  const [bookingBusiness, setBookingBusiness] = useState<BusinessRecord | null>(null);
   const currentZone = resolveTimezone();
 
   const isClient = user?.kind === "client";
   const isBusiness = user?.kind === "business";
+
+  const refreshUnread = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await api.notifications.unreadCount(token);
+      setUnreadCount(res.count);
+    } catch {
+      // El contador se reintenta en el siguiente ciclo.
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+    refreshUnread();
+    const timer = setInterval(refreshUnread, 30000);
+    return () => clearInterval(timer);
+  }, [refreshUnread, token]);
 
   if (isLoading) {
     return (
@@ -43,190 +59,172 @@ export function MainApp() {
     );
   }
 
-  const handleBookBusiness = (_business: Business) => {
-    // Booking modal handled inline — placeholder for future navigation
+  const openAccount = (section: "main" | "delete" = "main") => {
+    setAccountSection(section);
+    setShowAccount(true);
   };
 
-  const handleOpenPreview = (_source: ScheduleSource, _id: string) => {
-    // Preview modal handled inline — placeholder for future navigation
-  };
+  const headerActions = (
+    <View style={styles.headerActions}>
+      <Pressable
+        style={styles.iconButton}
+        onPress={() => setShowInfo(true)}
+        accessibilityLabel="Ayuda e información"
+      >
+        <Ionicons name="information-circle-outline" size={21} color={palette.accentLink} />
+      </Pressable>
+      <Pressable
+        style={styles.iconButton}
+        onPress={() => setShowNotifications(true)}
+        accessibilityLabel={
+          unreadCount > 0 ? `Notificaciones, ${unreadCount} sin leer` : "Notificaciones"
+        }
+      >
+        <Ionicons name="notifications-outline" size={21} color={palette.accentLink} />
+        {unreadCount > 0 && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
+          </View>
+        )}
+      </Pressable>
+      <Pressable
+        style={styles.iconButton}
+        onPress={() => openAccount("main")}
+        accessibilityLabel="Ajustes"
+      >
+        <Ionicons name="settings-outline" size={20} color={palette.accentLink} />
+      </Pressable>
+    </View>
+  );
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaView style={sharedStyles.safe}>
         <StatusBar style="dark" />
-        <ScrollView contentContainerStyle={sharedStyles.container} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-          <View style={{ gap: 16 }}>
-            {/* Brand header */}
-            <View style={styles.brandRow}>
-              <View style={styles.brandTitleRow}>
-                <MelonLogo size={50} />
-                <Text style={styles.brandTitle}>Melon</Text>
-              </View>
-              <Text style={styles.brandSubtitle}>Agenda segura y separada por negocio</Text>
+        <ScrollView
+          contentContainerStyle={sharedStyles.container}
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.topBar}>
+            <View style={styles.brandTitleRow}>
+              <MelonLogo size={30} />
+              <Text style={styles.brandTitle}>Melon</Text>
             </View>
-
-            {/* Client profile + tabs */}
-            {isClient && (
-              <View style={[sharedStyles.card, showMenu ? styles.cardMenuOpen : null]}>
-                <View style={styles.profileRow}>
-                  <Pressable style={styles.avatar}>
-                    {avatarUri ? (
-                      <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
-                    ) : (
-                      <Text style={styles.avatarText}>{initialsFromName(user?.email)}</Text>
-                    )}
-                  </Pressable>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={sharedStyles.title}>{user?.email || "Cliente"}</Text>
-                  </View>
-                  <View style={styles.topRightButtons}>
-                    <View style={styles.menuAnchor}>
-                      <Pressable style={styles.menuButton} onPress={() => setShowMenu((v) => !v)}>
-                        <Ionicons name="settings-outline" size={18} color={palette.accent} />
-                      </Pressable>
-                      {showMenu && (
-                        <View style={styles.menu}>
-                          <Pressable
-                            style={styles.menuItem}
-                            onPress={() => { setShowMenu(false); setShowAccount(true); }}
-                          >
-                            <Text style={styles.menuText}>Mi cuenta</Text>
-                          </Pressable>
-                          <Pressable
-                            style={[styles.menuItem, styles.menuItemLast]}
-                            onPress={() => { setShowMenu(false); logout(); }}
-                          >
-                            <Text style={[styles.menuText, { color: palette.danger }]}>Cerrar sesión</Text>
-                          </Pressable>
-                        </View>
-                      )}
-                    </View>
-                  </View>
-                </View>
-
-                {/* Client tabs */}
-                <View style={sharedStyles.tabRow}>
-                  {(["home", "agenda"] as ClientTab[]).map((tab) => (
-                    <Pressable
-                      key={tab}
-                      style={[
-                        sharedStyles.tabButton,
-                        sharedStyles.tabClient,
-                        clientTab === tab && [sharedStyles.tabButtonActive, sharedStyles.tabClientActive],
-                      ]}
-                      onPress={() => setClientTab(tab)}
-                    >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                        {tab === "home" && (
-                          <Ionicons name="home-outline" size={16} color={clientTab === tab ? "#fff" : palette.accent} />
-                        )}
-                        <Text
-                          style={[
-                            sharedStyles.tabText,
-                            sharedStyles.tabClientText,
-                            clientTab === tab && sharedStyles.tabTextActive,
-                          ]}
-                        >
-                          {tab === "home" ? "Home" : "Mi agenda"}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            )}
-
-            {/* Business header */}
-            {isBusiness && (
-              <View style={[sharedStyles.card, showMenu ? styles.cardMenuOpen : null]}>
-                <View style={sharedStyles.rowBetween}>
-                  <Text style={sharedStyles.sectionTitle}>Panel de negocio</Text>
-                  <View style={styles.menuAnchor}>
-                    <Pressable style={styles.menuButton} onPress={() => setShowMenu((v) => !v)}>
-                      <Ionicons name="settings-outline" size={18} color={palette.accent} />
-                    </Pressable>
-                    {showMenu && (
-                      <View style={styles.menu}>
-                        <Pressable
-                          style={styles.menuItem}
-                          onPress={() => { setShowMenu(false); setShowAccount(true); }}
-                        >
-                          <Text style={styles.menuText}>Mi cuenta</Text>
-                        </Pressable>
-                        <Pressable
-                          style={[styles.menuItem, styles.menuItemLast]}
-                          onPress={() => { setShowMenu(false); logout(); }}
-                        >
-                          <Text style={[styles.menuText, { color: palette.danger }]}>Cerrar sesión</Text>
-                        </Pressable>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              </View>
-            )}
+            {headerActions}
           </View>
 
-          {/* Screens */}
+          <View style={styles.pageHeader}>
+            <Text style={sharedStyles.title}>{isBusiness ? "Panel de negocio" : "Mi agenda"}</Text>
+            <Text style={styles.pageSubtitle} numberOfLines={1}>
+              {user?.name || user?.email}
+            </Text>
+          </View>
+
+          {isClient && (
+            <View style={sharedStyles.tabRow}>
+              {(["home", "agenda"] as ClientTab[]).map((tab) => (
+                <Pressable
+                  key={tab}
+                  style={[sharedStyles.tabButton, clientTab === tab && sharedStyles.tabButtonActive]}
+                  onPress={() => setClientTab(tab)}
+                >
+                  <Text style={[sharedStyles.tabText, clientTab === tab && sharedStyles.tabTextActive]}>
+                    {tab === "home" ? "Reservar" : "Mis citas"}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+
           {isClient && clientTab === "home" && (
-            <ClientHomeScreen onBookBusiness={handleBookBusiness} />
+            <ClientHomeScreen onBookBusiness={setBookingBusiness} />
           )}
           {isClient && clientTab === "agenda" && (
-            <ClientAgendaScreen
-              currentZone={currentZone}
-              onOpenPreview={handleOpenPreview}
-            />
+            <ClientAgendaScreen currentZone={currentZone} onOpenPreview={() => undefined} />
           )}
-          {isBusiness && <BusinessScreen />}
+          {isBusiness && <BusinessScreen editProfileRequest={editBusinessRequest} />}
         </ScrollView>
       </SafeAreaView>
 
-      {showAccount && <AccountScreen onClose={() => setShowAccount(false)} />}
+      {bookingBusiness && (
+        <BookingSheet
+          business={bookingBusiness}
+          onClose={() => setBookingBusiness(null)}
+          onBooked={() => {
+            setBookingBusiness(null);
+            setClientTab("agenda");
+          }}
+        />
+      )}
+
+      {showAccount && (
+        <AccountScreen
+          initialSection={accountSection}
+          onClose={() => setShowAccount(false)}
+          onEditBusiness={
+            isBusiness
+              ? () => {
+                  setShowAccount(false);
+                  setEditBusinessRequest((value) => value + 1);
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {showInfo && (
+        <InfoScreen
+          onClose={() => setShowInfo(false)}
+          onRequestDelete={() => {
+            setShowInfo(false);
+            openAccount("delete");
+          }}
+        />
+      )}
+
+      {showNotifications && token && (
+        <NotificationSheet
+          token={token}
+          onClose={() => setShowNotifications(false)}
+          onRead={refreshUnread}
+        />
+      )}
     </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: palette.background },
-  brandRow: { gap: 4 },
-  brandTitleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  brandTitle: { fontSize: 22, fontWeight: "800", color: palette.text },
-  brandSubtitle: { fontSize: 12, color: palette.muted },
-  cardMenuOpen: { zIndex: 6000, elevation: 60, position: "relative", overflow: "visible" },
-  profileRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: palette.accentSoft,
+  loadingContainer: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
+    backgroundColor: palette.background,
   },
-  avatarImage: { width: 44, height: 44, borderRadius: 22 },
-  avatarText: { fontWeight: "700", color: palette.accent, fontSize: 16 },
-  topRightButtons: { flexDirection: "row", gap: 8, alignItems: "center" },
-  menuAnchor: { position: "relative" },
-  menuButton: { padding: 6 },
-  menu: {
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  brandTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  brandTitle: { fontSize: 20, fontWeight: "700", color: palette.text, letterSpacing: -0.3 },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 14 },
+  iconButton: { padding: 2 },
+  badge: {
     position: "absolute",
-    top: 32,
-    right: 0,
-    backgroundColor: palette.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: palette.border,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    minWidth: 160,
-    zIndex: 9000,
-    elevation: 90,
-    overflow: "visible",
+    top: -2,
+    right: -6,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: palette.danger,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: palette.background,
   },
-  menuItem: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: palette.border },
-  menuItemLast: { borderBottomWidth: 0 },
-  menuText: { fontSize: 14, color: palette.text },
+  badgeText: { fontSize: 9, fontWeight: "700", color: "#fff" },
+  pageHeader: { gap: 1, marginTop: -4 },
+  pageSubtitle: { fontSize: 15, color: palette.muted },
 });

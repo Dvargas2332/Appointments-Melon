@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./modules/app.module";
+import { ZodExceptionFilter } from "./common/zod-exception.filter";
 
 const bodyParser = require("body-parser");
 
@@ -43,6 +44,7 @@ function buildCorsOptions() {
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  app.useGlobalFilters(new ZodExceptionFilter());
   app.enableCors(buildCorsOptions());
   app.enableShutdownHooks();
   app.use(bodyParser.json({ limit: "10mb" }));

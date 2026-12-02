@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Param, Post, Query, UseGuards, Req } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query, UseGuards, Req } from "@nestjs/common";
 import { z } from "zod";
 import { BookingService } from "../services/booking.service";
 import { AuthGuard, RequestWithUser } from "./auth.guard";
@@ -9,6 +9,10 @@ const createAppointmentSchema = z.object({
   startAt: z.string().min(1, "startAt debe ser ISO-8601"),
   staffId: z.string().optional(),
   customerNote: z.string().optional(),
+});
+
+const updateStatusSchema = z.object({
+  status: z.enum(["CONFIRMED", "COMPLETED", "CANCELLED"]),
 });
 
 const listAppointmentsSchema = z.object({
@@ -46,5 +50,12 @@ export class AppointmentsController {
   @UseGuards(AuthGuard)
   cancel(@Req() req: RequestWithUser, @Param("id") id: string) {
     return this.booking.cancelAppointment(id, req.user);
+  }
+
+  @Patch(":id/status")
+  @UseGuards(AuthGuard)
+  updateStatus(@Req() req: RequestWithUser, @Param("id") id: string, @Body() body: unknown) {
+    const input = updateStatusSchema.parse(body);
+    return this.booking.setAppointmentStatus(id, req.user, input.status);
   }
 }

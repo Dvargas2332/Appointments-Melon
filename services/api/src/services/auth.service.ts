@@ -15,13 +15,13 @@ type LoginInput = { email: string; password: string; kind?: "client" | "business
 type OAuthExchangeInput = {
   accessToken?: string;
   idToken?: string;
-  provider?: "kazehana" | "google" | "apple" | "line" | "x";
+  provider?: ProviderKey;
   kind?: "client" | "business";
   email?: string;
   name?: string;
 };
 
-type ProviderKey = "kazehana" | "google" | "apple" | "line" | "x";
+type ProviderKey = "kazehana" | "google" | "apple" | "line" | "x" | "facebook";
 
 type OAuthProviderRuntimeConfig = {
   key: ProviderKey;
@@ -96,9 +96,19 @@ export class AuthService {
     }
 
     const providerKey = input.provider || "kazehana";
-    const claims = await this.verifyOAuthToken(rawToken, providerKey);
-    const email = this.resolveStringClaim(claims.email) || input.email;
-    const name = this.resolveStringClaim(claims.name) || input.name;
+    let email: string | undefined;
+    let name: string | undefined;
+
+    if (providerKey === "facebook") {
+      // Facebook no expone JWKS: se valida el token contra Graph API.
+      const profile = await this.verifyFacebookProfile(rawToken);
+      email = profile.email;
+      name = profile.name;
+    } else {
+      const claims = await this.verifyOAuthToken(rawToken, providerKey);
+      email = this.resolveStringClaim(claims.email) || input.email;
+      name = this.resolveStringClaim(claims.name) || input.name;
+    }
 
     if (!email) {
       throw new UnauthorizedException("El proveedor OAuth no devolvio un email utilizable");
@@ -110,6 +120,73 @@ export class AuthService {
       requestedKind: input.kind,
     });
 
+    return this.sessionForResolvedUser(resolved);
+  }
+
+  /**
+   * Canjea el código de autorización en el servidor. La web (y cualquier
+   * cliente confidencial) necesita el client_secret, que nunca viaja a la app.
+   */
+  async exchangeOAuthCode(input: {
+    provider: ProviderKey;
+    code: string;
+    redirectUri: string;
+    codeVerifier?: string;
+    kind?: "client" | "business";
+  }) {
+    if (input.provider !== "google") {
+      throw new BadRequestException(
+        "El intercambio de código en el servidor está disponible solo para Google por ahora",
+      );
+    }
+
+    const clientId = process.env.OAUTH_GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.OAUTH_GOOGLE_CLIENT_SECRET;
+    if (!clientId || !clientSecret) {
+      throw new BadRequestException("Falta configurar Google OAuth en el servidor");
+    }
+
+    const body = new URLSearchParams({
+      code: input.code,
+      client_id: clientId,
+      client_secret: clientSecret,
+      redirect_uri: input.redirectUri,
+      grant_type: "authorization_code",
+    });
+    if (input.codeVerifier) body.set("code_verifier", input.codeVerifier);
+
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    });
+    const tokenData = (await tokenRes.json()) as {
+      id_token?: string;
+      error?: string;
+      error_description?: string;
+    };
+    if (!tokenRes.ok || !tokenData.id_token) {
+      throw new UnauthorizedException(
+        tokenData.error_description || tokenData.error || "Google no devolvió un id_token",
+      );
+    }
+
+    const claims = await this.verifyOAuthToken(tokenData.id_token, "google");
+    const email = this.resolveStringClaim(claims.email);
+    const name = this.resolveStringClaim(claims.name);
+    if (!email) {
+      throw new UnauthorizedException("Google no devolvió un email verificado");
+    }
+
+    const resolved = await this.findOrProvisionOAuthUser({
+      email,
+      name,
+      requestedKind: input.kind,
+    });
+    return this.sessionForResolvedUser(resolved);
+  }
+
+  private sessionForResolvedUser(resolved: ResolvedUser) {
     if (resolved.kind === "client") {
       return this.issueSession({ id: resolved.user.id, email: resolved.user.email, kind: "client" });
     }
@@ -124,7 +201,8 @@ export class AuthService {
 
   async forgotPassword(email: string) {
     const normalizedEmail = email.trim().toLowerCase();
-    const [clientUser, businessUser] = await Promise.all([
+    // Se consulta para no revelar por tiempo de respuesta si el correo existe.
+    await Promise.all([
       this.prisma.userClient.findUnique({ where: { email: normalizedEmail }, select: { id: true } }),
       this.prisma.userBusiness.findUnique({ where: { email: normalizedEmail }, select: { id: true } }),
     ]);
@@ -132,7 +210,6 @@ export class AuthService {
     return {
       ok: true,
       message: "Si el correo existe, se enviaran instrucciones de recuperacion.",
-      userExists: Boolean(clientUser || businessUser),
     };
   }
 
@@ -159,6 +236,39 @@ export class AuthService {
       audience: audiences.length === 1 ? audiences[0] : audiences,
     });
     return payload;
+  }
+
+  /**
+   * Facebook no ofrece un id_token verificable con JWKS: se comprueba el
+   * access_token contra la Graph API y se lee el perfil autorizado.
+   */
+  private async verifyFacebookProfile(token: string) {
+    const appId = process.env.OAUTH_FACEBOOK_CLIENT_ID;
+    const appSecret = process.env.OAUTH_FACEBOOK_CLIENT_SECRET;
+    if (!appId || !appSecret) {
+      throw new BadRequestException("Falta configurar Facebook OAuth en el servidor");
+    }
+
+    const appToken = `${appId}|${appSecret}`;
+    const debugRes = await fetch(
+      `https://graph.facebook.com/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(appToken)}`,
+    );
+    const debug = (await debugRes.json()) as { data?: { is_valid?: boolean; app_id?: string } };
+    if (!debugRes.ok || !debug.data?.is_valid || String(debug.data.app_id) !== String(appId)) {
+      throw new UnauthorizedException("Token de Facebook invalido");
+    }
+
+    const meRes = await fetch(
+      `https://graph.facebook.com/me?fields=id,name,email&access_token=${encodeURIComponent(token)}`,
+    );
+    if (!meRes.ok) {
+      throw new UnauthorizedException("No se pudo leer el perfil de Facebook");
+    }
+    const profile = (await meRes.json()) as { email?: string; name?: string };
+    return {
+      email: profile.email?.trim().toLowerCase(),
+      name: profile.name?.trim(),
+    };
   }
 
   private async findOrProvisionOAuthUser(input: {
@@ -283,7 +393,8 @@ export class AuthService {
       },
       google: {
         issuer: process.env.OAUTH_GOOGLE_ISSUER || "https://accounts.google.com",
-        jwksUri: process.env.OAUTH_GOOGLE_JWKS_URI,
+        jwksUri:
+          process.env.OAUTH_GOOGLE_JWKS_URI || "https://www.googleapis.com/oauth2/v3/certs",
         audienceRaw: process.env.OAUTH_GOOGLE_ALLOWED_AUDIENCES || process.env.OAUTH_GOOGLE_AUDIENCE || process.env.OAUTH_GOOGLE_CLIENT_ID,
       },
       apple: {
@@ -300,6 +411,14 @@ export class AuthService {
         issuer: process.env.OAUTH_X_ISSUER,
         jwksUri: process.env.OAUTH_X_JWKS_URI,
         audienceRaw: process.env.OAUTH_X_ALLOWED_AUDIENCES || process.env.OAUTH_X_AUDIENCE || process.env.OAUTH_X_CLIENT_ID,
+      },
+      facebook: {
+        issuer: process.env.OAUTH_FACEBOOK_ISSUER,
+        jwksUri: process.env.OAUTH_FACEBOOK_JWKS_URI,
+        audienceRaw:
+          process.env.OAUTH_FACEBOOK_ALLOWED_AUDIENCES ||
+          process.env.OAUTH_FACEBOOK_AUDIENCE ||
+          process.env.OAUTH_FACEBOOK_CLIENT_ID,
       },
     };
 

@@ -20,6 +20,13 @@ enum AppointmentStatus {
   COMPLETED
 }
 
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  PENDING
+}
+
 model UserBusiness {
   id        String   @id @default(cuid())
   role      UserRole @default(STAFF)
@@ -32,11 +39,13 @@ model UserBusiness {
   visibility Boolean  @default(true)
   notifyApp  Boolean  @default(true)
   notifyEmail Boolean @default(true)
+  notifySms  Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   businessesOwned Business[] @relation("BusinessOwner")
   staffMembership StaffMembership[]
+  subscription    Subscription?
 
   @@map("user_businesses")
 }
@@ -52,6 +61,7 @@ model UserClient {
   visibility Boolean  @default(true)
   notifyApp  Boolean  @default(true)
   notifyEmail Boolean @default(true)
+  notifySms  Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -70,6 +80,8 @@ model Business {
   address   String?
   country   String?
   region    String?
+  logoUrl   String?
+  currency  String   @default("JPY")
   timezone  String   @default("Asia/Tokyo")
   status    String   @default("ACTIVE")
   createdAt DateTime @default(now())
@@ -106,7 +118,7 @@ model Service {
   businessId String
   name       String
   durationMin Int
-  priceYen   Int
+  price      Int
   isActive   Boolean  @default(true)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -167,6 +179,25 @@ model Appointment {
   @@index([customerId, startAt])
 }
 
+model Subscription {
+  id              String             @id @default(cuid())
+  userId          String             @unique
+  plan            String             @default("monthly")
+  status          SubscriptionStatus @default(PENDING)
+  purchaseToken   String?
+  orderId         String?
+  productId       String?
+  expiresAt       DateTime?
+  acknowledgedAt  DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  user            UserBusiness       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
 model Activity {
   id        String   @id @default(cuid())
   userId    String
@@ -181,3 +212,34 @@ model Activity {
 
   @@index([userId, startAt])
 }
+
+/// Motivo que deja la persona al eliminar su cuenta.
+/// No tiene relación con el usuario porque debe sobrevivir al borrado.
+model DeletionFeedback {
+  id        String   @id @default(cuid())
+  userId    String?
+  email     String
+  kind      String   // client | business
+  reason    String
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([reason])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String
+  type      String
+  title     String
+  body      String
+  relatedId String?
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+
