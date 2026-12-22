@@ -17,6 +17,7 @@ type OAuthExchangeInput = {
   idToken?: string;
   provider?: ProviderKey;
   kind?: "client" | "business";
+  // Kept for request compatibility, but never used to establish identity.
   email?: string;
   name?: string;
   acceptedTerms?: boolean;
@@ -107,8 +108,8 @@ export class AuthService {
       name = profile.name;
     } else {
       const claims = await this.verifyOAuthToken(rawToken, providerKey);
-      email = this.resolveStringClaim(claims.email) || input.email;
-      name = this.resolveStringClaim(claims.name) || input.name;
+      email = this.requireVerifiedEmail(claims);
+      name = this.resolveStringClaim(claims.name);
     }
 
     if (!email) {
@@ -175,11 +176,8 @@ export class AuthService {
     }
 
     const claims = await this.verifyOAuthToken(tokenData.id_token, "google");
-    const email = this.resolveStringClaim(claims.email);
+    const email = this.requireVerifiedEmail(claims);
     const name = this.resolveStringClaim(claims.name);
-    if (!email) {
-      throw new UnauthorizedException("Google no devolvió un email verificado");
-    }
 
     const resolved = await this.findOrProvisionOAuthUser({
       email,
@@ -220,7 +218,9 @@ export class AuthService {
   verify(token: string): AuthPayload {
     const secret = this.getSecret();
     try {
-      return jwt.verify(token, secret) as AuthPayload;
+      const decoded = jwt.verify(token, secret, { algorithms: ["HS256"] }) as AuthPayload & { type?: string };
+      if (decoded.type !== "access") throw new Error("Not an access token");
+      return { id: decoded.id, email: decoded.email, kind: decoded.kind, role: decoded.role };
     } catch {
       throw new UnauthorizedException("Token invalido");
     }
@@ -383,7 +383,7 @@ export class AuthService {
     const secret = this.getSecret();
     let payload: AuthPayload;
     try {
-      const decoded = jwt.verify(refreshToken, secret) as AuthPayload & { type?: string };
+      const decoded = jwt.verify(refreshToken, secret, { algorithms: ["HS256"] }) as AuthPayload & { type?: string };
       if (decoded.type !== "refresh") throw new Error("Not a refresh token");
       payload = { id: decoded.id, email: decoded.email, kind: decoded.kind, role: decoded.role };
     } catch {
@@ -394,11 +394,15 @@ export class AuthService {
 
   private issueSession(payload: AuthPayload) {
     const secret = this.getSecret();
-    const accessOptions: SignOptions = { expiresIn: this.getJwtExpiresIn() as SignOptions["expiresIn"] };
-    const refreshOptions: SignOptions = { expiresIn: REFRESH_TOKEN_EXPIRY as SignOptions["expiresIn"] };
+    const accessOptions: SignOptions = {
+      algorithm: "HS256",
+      expiresIn: this.getJwtExpiresIn() as SignOptions["expiresIn"],
+    };
+    const refreshOptions: SignOptions = { algorithm: "HS256", expiresIn: REFRESH_TOKEN_EXPIRY as SignOptions["expiresIn"] };
+    const accessPayload = { ...payload, type: "access" };
     const refreshPayload = { ...payload, type: "refresh" };
     return {
-      token: jwt.sign(payload, secret, accessOptions),
+      token: jwt.sign(accessPayload, secret, accessOptions),
       refreshToken: jwt.sign(refreshPayload, secret, refreshOptions),
       user: payload,
     };
@@ -483,6 +487,15 @@ export class AuthService {
       .split(",")
       .map((value) => value.trim())
       .filter(Boolean);
+  }
+
+  private requireVerifiedEmail(claims: JWTPayload) {
+    const email = this.resolveStringClaim(claims.email);
+    const verified = claims.email_verified;
+    if (!email || (verified !== true && verified !== "true")) {
+      throw new UnauthorizedException("El proveedor OAuth no devolvio un email verificado");
+    }
+    return email;
   }
 
   private resolveStringClaim(value: JWTPayload[keyof JWTPayload]) {

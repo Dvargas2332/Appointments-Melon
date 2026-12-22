@@ -5,6 +5,7 @@ jest.mock("jose", () => ({
 }));
 
 import { UnauthorizedException } from "@nestjs/common";
+import { jwtVerify } from "jose";
 import { AuthService } from "./auth.service";
 import { PrismaService } from "./prisma.service";
 import * as bcryptjs from "bcryptjs";
@@ -28,7 +29,17 @@ const JWT_SECRET = "test_secret_for_jest";
 beforeAll(() => {
   process.env.JWT_SECRET = JWT_SECRET;
   process.env.JWT_EXPIRES_IN = "1h";
+  process.env.OAUTH_GOOGLE_CLIENT_ID = "test-google-client-id";
+  process.env.OAUTH_GOOGLE_ALLOWED_AUDIENCES = "test-google-client-id";
 });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+const mockOAuthClaims = (payload: Record<string, unknown>) => {
+  (jwtVerify as jest.Mock).mockResolvedValue({ payload });
+};
 
 describe("AuthService.login", () => {
   it("returns token + refreshToken for valid client credentials", async () => {
@@ -110,9 +121,91 @@ describe("AuthService.verify", () => {
     expect(payload.kind).toBe("client");
   });
 
+  it("rejects a refresh token used as an access token", async () => {
+    const hashedPassword = await bcryptjs.hash("pass", 10);
+    const prisma = makePrisma();
+    (prisma.userClient.findUnique as jest.Mock).mockResolvedValue({
+      id: "c-1",
+      email: "u@melon.com",
+      password: hashedPassword,
+    });
+
+    const service = new AuthService(prisma);
+    const { refreshToken } = await service.login({ email: "u@melon.com", password: "pass", kind: "client" });
+
+    expect(() => service.verify(refreshToken)).toThrow(UnauthorizedException);
+  });
+
   it("throws UnauthorizedException for invalid token", () => {
     const service = new AuthService(makePrisma());
     expect(() => service.verify("not.a.token")).toThrow(UnauthorizedException);
+  });
+});
+
+describe("AuthService.exchangeOAuth", () => {
+  it("rejects a token without email even when the request supplies one", async () => {
+    mockOAuthClaims({ sub: "provider-user", email_verified: true });
+    const prisma = makePrisma();
+    const service = new AuthService(prisma);
+
+    await expect(
+      service.exchangeOAuth({
+        provider: "google",
+        idToken: "provider-token",
+        kind: "client",
+        email: "victim@melon.com",
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    expect(prisma.userClient.findUnique).not.toHaveBeenCalled();
+    expect(prisma.userBusiness.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unverified provider email", async () => {
+    mockOAuthClaims({
+      sub: "provider-user",
+      email: "person@melon.com",
+      email_verified: false,
+    });
+    const prisma = makePrisma();
+    const service = new AuthService(prisma);
+
+    await expect(
+      service.exchangeOAuth({ provider: "google", idToken: "provider-token", kind: "client" }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    expect(prisma.userClient.findUnique).not.toHaveBeenCalled();
+    expect(prisma.userBusiness.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("uses the verified provider email and ignores identity fields from the request", async () => {
+    mockOAuthClaims({
+      sub: "provider-user",
+      email: "verified@melon.com",
+      email_verified: true,
+      name: "Verified User",
+    });
+    const prisma = makePrisma();
+    (prisma.userClient.findUnique as jest.Mock).mockResolvedValue({
+      id: "c-1",
+      email: "verified@melon.com",
+      termsAcceptedAt: new Date(),
+    });
+    (prisma.userBusiness.findUnique as jest.Mock).mockResolvedValue(null);
+    const service = new AuthService(prisma);
+
+    const result = await service.exchangeOAuth({
+      provider: "google",
+      idToken: "provider-token",
+      kind: "client",
+      email: "attacker@melon.com",
+      name: "Attacker",
+    });
+
+    expect(result.user.email).toBe("verified@melon.com");
+    expect(prisma.userClient.findUnique).toHaveBeenCalledWith({
+      where: { email: "verified@melon.com" },
+    });
   });
 });
 
