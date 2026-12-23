@@ -1,7 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { AppointmentStatus, Prisma, UserRole } from "@prisma/client";
 import { DateTime } from "luxon";
-import { compare, hash } from "bcryptjs";
 import { PrismaService } from "./prisma.service";
 import { resolveCurrency } from "../common/currency";
 
@@ -45,13 +44,13 @@ type AvailabilityRequest = {
 };
 
 type AvailabilityRuleInput = {
-  dayOfWeek: number; // 0-6 (domingo = 0)
-  startTime: string; // "09:00"
-  endTime: string; // "18:00"
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
 };
 
 type AvailabilityExceptionInput = {
-  date: string; // YYYY-MM-DD
+  date: string;
   isClosed?: boolean;
   startTime?: string;
   endTime?: string;
@@ -89,20 +88,6 @@ type CreateBusinessUserInput = {
   acceptedTerms?: boolean;
 };
 
-type UpdateProfileInput = {
-  name?: string | null;
-  phone?: string | null;
-  status?: string | null;
-  avatarUrl?: string | null;
-  visibility?: boolean;
-  notifyApp?: boolean;
-  notifyEmail?: boolean;
-  notifySms?: boolean;
-  email?: string;
-  currentPassword?: string;
-  newPassword?: string;
-};
-
 type PushNotificationInput = {
   userId: string;
   kind: "client" | "business";
@@ -122,9 +107,7 @@ type CreateActivityInput = {
 
 const DEFAULT_STEP_MINUTES = 15;
 
-/**
- * Columnas seguras de usuario: nunca se devuelve el hash de la contraseña.
- */
+/** Columnas seguras de usuario: nunca se devuelve el hash de la contraseña. */
 const PUBLIC_CLIENT_SELECT = {
   id: true,
   name: true,
@@ -159,11 +142,6 @@ type DbClient = Pick<
 >;
 
 type AppointmentStatusInput = "CONFIRMED" | "COMPLETED" | "CANCELLED";
-
-type DeletionFeedbackInput = {
-  reason: string;
-  comment?: string;
-};
 
 @Injectable()
 export class BookingService {
@@ -210,48 +188,6 @@ export class BookingService {
     }
   }
 
-  async deleteAccount(
-    userId: string,
-    kind: "client" | "business",
-    password: string,
-    feedback?: DeletionFeedbackInput,
-  ) {
-    const reason = feedback?.reason || "unspecified";
-    const comment = feedback?.comment?.trim() || null;
-
-    if (kind === "client") {
-      const user = await this.prisma.userClient.findUnique({ where: { id: userId } });
-      if (!user) throw new NotFoundException("Usuario no encontrado");
-      const ok = await compare(password, user.password);
-      if (!ok) throw new BadRequestException("Contraseña incorrecta");
-      // El motivo se guarda sin clave foránea para que sobreviva al borrado.
-      // Activities and appointments reference the client without ON DELETE CASCADE,
-      // so they must be removed first or the database rejects the delete.
-      await this.prisma.$transaction([
-        this.prisma.deletionFeedback.create({
-          data: { userId, email: user.email, kind, reason, comment },
-        }),
-        this.prisma.activity.deleteMany({ where: { userId } }),
-        this.prisma.appointment.deleteMany({ where: { customerId: userId } }),
-        this.prisma.userClient.delete({ where: { id: userId } }),
-      ]);
-    } else {
-      const user = await this.prisma.userBusiness.findUnique({ where: { id: userId } });
-      if (!user) throw new NotFoundException("Usuario no encontrado");
-      const ok = await compare(password, user.password);
-      if (!ok) throw new BadRequestException("Contraseña incorrecta");
-      await this.prisma.$transaction([
-        this.prisma.deletionFeedback.create({
-          data: { userId, email: user.email, kind, reason, comment },
-        }),
-        this.prisma.userBusiness.delete({ where: { id: userId } }),
-      ]);
-    }
-
-    this.logger.log(`Cuenta eliminada (${kind}) motivo=${reason}${comment ? ` comentario="${comment}"` : ""}`);
-    return { ok: true };
-  }
-
   async getProfile(userId: string, kind: "client" | "business") {
     if (kind === "client") {
       const user = await this.prisma.userClient.findUnique({
@@ -265,67 +201,6 @@ export class BookingService {
       select: PUBLIC_BUSINESS_USER_SELECT,
     });
     return user ? { ...user, kind: "business" as const } : null;
-  }
-
-  async updateProfile(userId: string, kind: "client" | "business", data: UpdateProfileInput) {
-    const updateCommon: Prisma.UserClientUpdateInput = {
-      name: data.name === null ? null : data.name ?? undefined,
-      phone: data.phone === null ? null : data.phone ?? undefined,
-      status: data.status === null ? null : data.status ?? undefined,
-      avatarUrl: data.avatarUrl === null ? null : data.avatarUrl ?? undefined,
-      visibility: data.visibility ?? undefined,
-      notifyApp: data.notifyApp ?? undefined,
-      notifyEmail: data.notifyEmail ?? undefined,
-      notifySms: data.notifySms ?? undefined,
-    };
-
-    const handlePassword = async (currentPassword?: string, newPassword?: string, record?: { password: string }) => {
-      if (!newPassword) return undefined;
-      if (!currentPassword || !record) throw new BadRequestException("Contraseña actual requerida");
-      const ok = await compare(currentPassword, record.password);
-      if (!ok) throw new BadRequestException("Contraseña actual incorrecta");
-      if (newPassword.length < 8) throw new BadRequestException("La contraseña debe tener al menos 8 caracteres");
-      if (!/[A-Z]/.test(newPassword)) throw new BadRequestException("La contraseña debe tener al menos una mayúscula");
-      if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword)) throw new BadRequestException("La contraseña debe tener al menos un símbolo");
-      return hash(newPassword, 10);
-    };
-
-    if (kind === "client") {
-      const existing = await this.prisma.userClient.findUnique({ where: { id: userId } });
-      if (!existing) throw new NotFoundException("Cliente no encontrado");
-      const newHash = await handlePassword(data.currentPassword, data.newPassword, existing);
-      try {
-        return this.prisma.userClient.update({
-          where: { id: userId },
-          data: {
-            ...updateCommon,
-            email: data.email ?? undefined,
-            password: newHash ?? undefined,
-          },
-          select: PUBLIC_CLIENT_SELECT,
-        });
-      } catch (error) {
-        this.rethrowPrismaConflict(error, "Cliente ya existe con el mismo email o teléfono");
-        throw error;
-      }
-    }
-    const existing = await this.prisma.userBusiness.findUnique({ where: { id: userId } });
-    if (!existing) throw new NotFoundException("Usuario negocio no encontrado");
-    const newHash = await handlePassword(data.currentPassword, data.newPassword, existing);
-    try {
-      return this.prisma.userBusiness.update({
-        where: { id: userId },
-        data: {
-          ...updateCommon,
-          email: data.email ?? undefined,
-          password: newHash ?? undefined,
-        },
-        select: PUBLIC_BUSINESS_USER_SELECT,
-      });
-    } catch (error) {
-      this.rethrowPrismaConflict(error, "Usuario de negocio ya existe con el mismo email o teléfono");
-      throw error;
-    }
   }
 
   async createActivity(userId: string, input: CreateActivityInput) {
@@ -402,7 +277,6 @@ export class BookingService {
         country: input.country,
         region: input.region,
         logoUrl: input.logoUrl,
-        // La moneda explícita manda; si cambian el país sin moneda, se sugiere la del país.
         currency:
           input.currency ??
           (input.country ? resolveCurrency(input.country, current.currency) : undefined),
@@ -413,7 +287,6 @@ export class BookingService {
 
   listBusinesses(ownerId?: string) {
     return this.prisma.business.findMany({
-      // El catálogo público solo muestra negocios activos; el panel del dueño ve todos los suyos.
       where: ownerId ? { ownerId } : { status: "ACTIVE" },
       include: {
         owner: {
@@ -503,7 +376,6 @@ export class BookingService {
 
   async addAvailabilityException(businessId: string, input: AvailabilityExceptionInput, actorId?: string) {
     const business = await this.assertBusinessAccess(businessId, actorId);
-
     const timezone = business.timezone || "UTC";
     const day = DateTime.fromISO(input.date, { zone: timezone }).startOf("day");
     if (!day.isValid) throw new BadRequestException("Fecha inválida");
@@ -533,10 +405,6 @@ export class BookingService {
     });
   }
 
-  /**
-   * Replaces the whole weekly schedule in one call: the dashboard sends the
-   * days the business works, and anything missing is removed.
-   */
   async replaceAvailabilityRules(
     businessId: string,
     rules: AvailabilityRuleInput[],
@@ -574,11 +442,11 @@ export class BookingService {
   }
 
   async deleteAvailabilityException(businessId: string, exceptionId: string, actorId?: string) {
-    await this.assertBusinessAccess(businessId, actorId);
     const exception = await this.prisma.availabilityException.findUnique({ where: { id: exceptionId } });
     if (!exception || exception.businessId !== businessId) {
       throw new NotFoundException("Excepción no encontrada");
     }
+    await this.assertBusinessAccess(businessId, actorId);
     await this.prisma.availabilityException.delete({ where: { id: exceptionId } });
     return { ok: true };
   }
@@ -594,7 +462,6 @@ export class BookingService {
     const serviceDuration = service.durationMin;
     const stepMinutes = params.stepMinutes || DEFAULT_STEP_MINUTES;
     const now = DateTime.now().setZone(context.timezone);
-
     const slots: { startAt: string; endAt: string }[] = [];
 
     for (const interval of context.intervals) {
@@ -610,11 +477,8 @@ export class BookingService {
         if (!isPast && !hasConflict) {
           const startIso = candidateStart.toISO();
           const endIso = candidateEnd.toISO();
-          if (startIso && endIso) {
-            slots.push({ startAt: startIso, endAt: endIso });
-          }
+          if (startIso && endIso) slots.push({ startAt: startIso, endAt: endIso });
         }
-
         cursor = cursor.plus({ minutes: stepMinutes });
       }
     }
@@ -675,13 +539,10 @@ export class BookingService {
     const dateIso = start.toISODate();
     if (!dateIso) throw new BadRequestException("Fecha de inicio inválida");
 
-    // The availability check and the insert run in the same serializable
-    // transaction so two clients cannot book the same slot at once.
     const attempt = () =>
       this.prisma.$transaction(
         async (tx) => {
           const context = await this.getDailyContext(input.businessId, dateIso, tx);
-
           const fitsAvailability = context.intervals.some(
             (interval) => start >= interval.start && end <= interval.end,
           );
@@ -714,8 +575,6 @@ export class BookingService {
     try {
       created = await attempt();
     } catch (error) {
-      // P2034: write conflict between concurrent transactions — retry once,
-      // the second attempt re-validates and will report the taken slot.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
         created = await attempt();
       } else {
@@ -772,9 +631,7 @@ export class BookingService {
 
     if (appointment.status === status) return appointment;
     if (!allowed[appointment.status].includes(status)) {
-      throw new BadRequestException(
-        `No se puede pasar de ${appointment.status} a ${status}`,
-      );
+      throw new BadRequestException(`No se puede pasar de ${appointment.status} a ${status}`);
     }
 
     return this.prisma.appointment
@@ -838,10 +695,7 @@ export class BookingService {
       data: { status: AppointmentStatus.CANCELLED },
     });
 
-    const moment = this.formatAppointmentMoment(
-      appointment.startAt,
-      appointment.business?.timezone,
-    );
+    const moment = this.formatAppointmentMoment(appointment.startAt, appointment.business?.timezone);
     const serviceName = appointment.service?.name ?? "la cita";
     if (actor.kind === "client") {
       const ownerId = appointment.business?.ownerId;
@@ -851,9 +705,7 @@ export class BookingService {
           kind: "business",
           type: "appointment_cancelled",
           title: "Reserva cancelada",
-          body: `${
-            appointment.customer?.name?.trim() || appointment.customer?.email || "Un cliente"
-          } canceló ${serviceName} del ${moment}.`,
+          body: `${appointment.customer?.name?.trim() || appointment.customer?.email || "Un cliente"} canceló ${serviceName} del ${moment}.`,
           relatedId: appointment.id,
         });
       }
@@ -938,7 +790,6 @@ export class BookingService {
     };
 
     if (params.customerId) where.customerId = params.customerId;
-
     if (params.ownerId && !params.businessId) {
       throw new ForbiddenException("Debes indicar el negocio para listar como propietario");
     }
@@ -979,7 +830,6 @@ export class BookingService {
     const timezone = business.timezone || "UTC";
     const day = DateTime.fromISO(date, { zone: timezone }).startOf("day");
     if (!day.isValid) throw new BadRequestException("Fecha inválida");
-
     const dayOfWeek = day.weekday === 7 ? 0 : day.weekday;
 
     const [rules, exception, appointments] = await Promise.all([
@@ -1037,9 +887,7 @@ export class BookingService {
 
     const start = day.set({ hour: startHour, minute: startMinute, second: 0, millisecond: 0 }).setZone(timezone);
     const end = day.set({ hour: endHour, minute: endMinute, second: 0, millisecond: 0 }).setZone(timezone);
-
     if (!start.isValid || !end.isValid || end <= start) return null;
-
     return { start, end };
   }
 
@@ -1058,15 +906,13 @@ export class BookingService {
     targetStaffId?: string,
     existingStaffId?: string | null,
   ) {
-    if (targetStaffId) {
-      if (existingStaffId && existingStaffId !== targetStaffId) return false;
-    }
-
-    const exStart = DateTime.fromJSDate(existingStart instanceof Date ? existingStart : new Date(existingStart)).setZone(
-      timezone,
-    );
-    const exEnd = DateTime.fromJSDate(existingEnd instanceof Date ? existingEnd : new Date(existingEnd)).setZone(timezone);
-
+    if (targetStaffId && existingStaffId && existingStaffId !== targetStaffId) return false;
+    const exStart = DateTime.fromJSDate(
+      existingStart instanceof Date ? existingStart : new Date(existingStart),
+    ).setZone(timezone);
+    const exEnd = DateTime.fromJSDate(
+      existingEnd instanceof Date ? existingEnd : new Date(existingEnd),
+    ).setZone(timezone);
     return start < exEnd && end > exStart;
   }
 
@@ -1086,7 +932,7 @@ export class BookingService {
 
   private async hashPassword(raw: string) {
     const { hash } = await import("bcryptjs");
-    return hash(raw, 10);
+    return hash(raw, 12);
   }
 
   private rethrowPrismaConflict(error: unknown, message: string) {
