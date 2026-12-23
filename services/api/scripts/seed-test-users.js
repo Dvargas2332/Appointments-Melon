@@ -4,9 +4,36 @@ const { PrismaClient } = require("@prisma/client");
 const { hash } = require("bcryptjs");
 require("dotenv").config();
 
-if (process.env.NODE_ENV === "production") {
-  throw new Error("El seed demo no puede ejecutarse en producción");
+function validateDemoDatabaseTarget() {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("El seed demo no puede ejecutarse en producción");
+  }
+  const rawUrl = process.env.DATABASE_URL;
+  if (!rawUrl) throw new Error("DATABASE_URL es obligatoria para el seed demo");
+
+  let databaseUrl;
+  try {
+    databaseUrl = new URL(rawUrl);
+  } catch {
+    throw new Error("DATABASE_URL debe ser una URL absoluta válida");
+  }
+  if (!["postgres:", "postgresql:"].includes(databaseUrl.protocol)) {
+    throw new Error("El seed demo solo admite conexiones PostgreSQL");
+  }
+
+  const hostname = databaseUrl.hostname.toLowerCase();
+  const isLoopback = ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+  const remoteConfirmed =
+    process.env.ALLOW_REMOTE_DEMO_SEED === "true" &&
+    process.env.DEMO_SEED_DATABASE_HOST === hostname;
+  if (!isLoopback && !remoteConfirmed) {
+    throw new Error(
+      "Confirma explícitamente la base demo remota con ALLOW_REMOTE_DEMO_SEED=true y DEMO_SEED_DATABASE_HOST igual al host de DATABASE_URL",
+    );
+  }
 }
+
+validateDemoDatabaseTarget();
 
 const prisma = new PrismaClient();
 const DEMO_PASSWORD = "Demo1234!";
