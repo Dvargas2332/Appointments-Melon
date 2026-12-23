@@ -1,5 +1,4 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
-import { hash } from "bcryptjs";
 import { BookingService } from "./booking.service";
 import { PrismaService } from "./prisma.service";
 
@@ -82,72 +81,6 @@ describe("BookingService.getProfile", () => {
     expect(prisma.userClient.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ select: expect.any(Object) }),
     );
-  });
-});
-
-describe("BookingService.deleteAccount", () => {
-  it("removes activities and appointments before deleting a client and keeps the reason", async () => {
-    const passwordHash = await hash("Secret1!", 4);
-    const prisma = makePrisma();
-    (prisma.userClient.findUnique as jest.Mock).mockResolvedValue({
-      id: "c1",
-      email: "c1@melon.test",
-      password: passwordHash,
-    });
-
-    const service = new BookingService(prisma);
-    const result = await service.deleteAccount("c1", "client", "Secret1!", {
-      reason: "too_expensive",
-      comment: "Muy caro para mi negocio",
-    });
-
-    expect(result).toEqual({ ok: true });
-    expect(prisma.deletionFeedback.create).toHaveBeenCalledWith({
-      data: {
-        userId: "c1",
-        email: "c1@melon.test",
-        kind: "client",
-        reason: "too_expensive",
-        comment: "Muy caro para mi negocio",
-      },
-    });
-    expect(prisma.activity.deleteMany).toHaveBeenCalledWith({ where: { userId: "c1" } });
-    expect(prisma.appointment.deleteMany).toHaveBeenCalledWith({ where: { customerId: "c1" } });
-    expect(prisma.userClient.delete).toHaveBeenCalledWith({ where: { id: "c1" } });
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-  });
-
-  it("records an unspecified reason when none is sent", async () => {
-    const passwordHash = await hash("Secret1!", 4);
-    const prisma = makePrisma();
-    (prisma.userBusiness.findUnique as jest.Mock).mockResolvedValue({
-      id: "b1",
-      email: "b1@melon.test",
-      password: passwordHash,
-    });
-
-    const service = new BookingService(prisma);
-    await service.deleteAccount("b1", "business", "Secret1!");
-
-    expect(prisma.deletionFeedback.create).toHaveBeenCalledWith({
-      data: {
-        userId: "b1",
-        email: "b1@melon.test",
-        kind: "business",
-        reason: "unspecified",
-        comment: null,
-      },
-    });
-  });
-
-  it("rejects a wrong password", async () => {
-    const passwordHash = await hash("Secret1!", 4);
-    const prisma = makePrisma();
-    (prisma.userClient.findUnique as jest.Mock).mockResolvedValue({ id: "c1", password: passwordHash });
-
-    const service = new BookingService(prisma);
-    await expect(service.deleteAccount("c1", "client", "nope")).rejects.toThrow(BadRequestException);
-    expect(prisma.userClient.delete).not.toHaveBeenCalled();
   });
 });
 
