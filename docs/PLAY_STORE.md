@@ -6,7 +6,7 @@ Lista de lo que falta y lo que ya está listo. El objetivo es publicar **Android
 
 | Requisito | Estado |
 |---|---|
-| Paquete `com.melon.app` y `versionCode` | Listo en `app.json` |
+| Paquete `com.melon.miapp` y `versionCode` | Listo en `app.json` |
 | Build AAB con EAS | Configurado en `eas.json` |
 | Icono, splash e icono adaptativo | Listos en `assets/` |
 | Términos y privacidad | Escritos; faltan publicar con dominio |

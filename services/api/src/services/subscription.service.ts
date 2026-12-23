@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
 
-const GOOGLE_PLAY_PACKAGE = process.env.GOOGLE_PLAY_PACKAGE ?? "com.melon.app";
+const GOOGLE_PLAY_PACKAGE = process.env.GOOGLE_PLAY_PACKAGE ?? "com.melon.miapp";
 const GOOGLE_SERVICE_ACCOUNT = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
 
 type GooglePlaySubscriptionResponse = {

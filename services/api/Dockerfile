@@ -48,6 +48,7 @@ COPY apps/app/package.json apps/app/package.json
 RUN npm ci --omit=dev --workspace services/api --ignore-scripts
 
 COPY --from=build /workspace/services/api/dist services/api/dist
+COPY --from=build /workspace/services/api/nginx/legal services/api/nginx/legal
 COPY --from=build /workspace/node_modules/.prisma node_modules/.prisma
 
 USER node

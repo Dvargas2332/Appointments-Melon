@@ -22,7 +22,7 @@
       }
     },
     "android": {
-      "package": "com.melon.app",
+      "package": "com.melon.miapp",
       "versionCode": 1,
       "minSdkVersion": 24,
       "adaptiveIcon": {

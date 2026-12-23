@@ -1,4 +1,6 @@
+import "dotenv/config";
 import "reflect-metadata";
+import { join } from "node:path";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./modules/app.module";
 import { ZodExceptionFilter } from "./common/zod-exception.filter";
@@ -39,6 +41,13 @@ async function bootstrap() {
   app.use(bodyParser.urlencoded({ extended: false, limit: "64kb", parameterLimit: 100 }));
   app.useGlobalFilters(new ZodExceptionFilter());
   app.enableCors(buildCorsOptions());
+  express.use(
+    "/legal",
+    require("express").static(join(__dirname, "..", "nginx", "legal"), {
+      extensions: ["html"],
+      redirect: false,
+    }),
+  );
   app.enableShutdownHooks();
 
   const port = Number(process.env.PORT || 3000);

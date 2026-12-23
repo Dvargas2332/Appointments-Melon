@@ -1,4 +1,4 @@
-package com.melon.app
+package com.melon.miapp
 
 import android.os.Build
 import android.os.Bundle

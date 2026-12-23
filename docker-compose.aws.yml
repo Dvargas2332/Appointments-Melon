@@ -1,0 +1,37 @@
+# Despliegue de Melon en AWS EC2 usando Supabase como base gestionada.
+# El TLS público lo termina Cloudflare; cloudflared enruta el hostname
+# melon-api.kazehanacloud.com a http://localhost:3000.
+#
+#   docker compose -f docker-compose.aws.yml up -d --build
+#
+services:
+  migrate:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+      target: build
+    command: npx prisma migrate deploy
+    working_dir: /workspace/services/api
+    env_file: services/api/.env.production
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+      target: runtime
+    image: melon-api:latest
+    restart: unless-stopped
+    env_file: services/api/.env.production
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      # Solo localhost: el tráfico externo entra por el túnel de Cloudflare.
+      - "127.0.0.1:3000:3000"
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

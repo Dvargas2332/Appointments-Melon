@@ -1,4 +1,4 @@
-package com.melon.app
+package com.melon.miapp
 
 import android.app.Application
 import android.content.res.Configuration

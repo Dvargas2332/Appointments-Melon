@@ -14,3 +14,8 @@ local.properties
 
 # Bundle artifacts
 *.jsbundle
+
+# Credenciales de firma local (la keystore vive fuera del repositorio)
+keystore.properties
+*.jks
+*.keystore
