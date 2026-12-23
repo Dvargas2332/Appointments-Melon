@@ -2,23 +2,58 @@
 
 Lista de lo que falta y lo que ya está listo. El objetivo es publicar **Android** primero.
 
-## Estado
+## Estado al 23 de diciembre de 2026
 
 | Requisito | Estado |
 |---|---|
-| Paquete `com.melon.miapp` y `versionCode` | Listo en `app.json` |
-| Build AAB con EAS | Configurado en `eas.json` |
-| Icono, splash e icono adaptativo | Listos en `assets/` |
-| Términos y privacidad | Escritos; faltan publicar con dominio |
-| Página de eliminación de cuenta | Creada en `legal/deletion.html`; falta publicar |
+| Paquete `com.melon.miapp`, versión `1.1.0`, `versionCode` 1 | Listo y verificado en el manifiesto del AAB |
+| Build AAB de producción | **Hecho**: firmado con upload key `melon-upload`, 49.6 MB, minSdk 24 / targetSdk 36 |
+| SHA-256 del AAB subido | `0F1659771F3A3B5B98CD30BC5C8C70B03C2D80FBF8A0FA8D918848EF7F747A10` |
+| Icono, splash e icono adaptativo | Reemplazados los placeholders por arte real de Melon; regenerables con `apps/app/store-assets/make_store_assets.py --update-app` |
+| Backend público con HTTPS | **Hecho**: AWS EC2 + Cloudflare Tunnel; API en `https://melon-api.kazehanacloud.com` |
+| Términos, privacidad y eliminación | **Publicados** en `/legal/terms`, `/legal/privacy` y `/legal/deletion` |
 | Eliminación dentro de la app | Funciona (Información → Eliminar cuenta) |
-| Aceptación de términos al registrarse | Implementada y registrada en la base |
-| Aceptación en el login social | Implementada con casilla |
-| Backend público con HTTPS | Pendiente: desplegar en AWS |
-| Cuenta de Google Play Developer | Pendiente (25 USD, verificación) |
-| Android físico para probar | Pendiente |
-| Ficha de la tienda | Pendiente (textos y capturas) |
-| Seguridad de los datos | Borrador en este documento |
+| Aceptación de términos al registrarse / login social | Implementada y registrada en la base |
+| Cuenta de Google Play Developer | Kazehanacloud (cuenta personal), app Melon `4975698764447189833` |
+| Contenido de la app | **10/10 completado** (privacidad, acceso, anuncios, IARC, audiencia, safety, etc.) |
+| Ficha Predeterminada de Play Store | **Hecha**: textos ES-419 e inglés (en-IN), icono, gráfico y 4 capturas Android reales |
+| Categoría y contacto | Productividad; correo público ya guardado |
+| Datos de seguridad | **Completado**: 8 tipos de datos guardados; la declaración figura en Resumen de publicación pendiente de envío a revisión |
+| Envío de ficha y declaraciones a revisión | **Bloqueado por Play** hasta completar el perfil de comercio y los precios; “Enviar aplicación a revisión” está desactivado y muestra “completa los pasos necesarios en el panel de control” |
+| Prueba interna | **Activa**: Melon 1.1.0 (1) publicado; lista `Equipo Melon - prueba interna` con 1 cuenta |
+| Prueba cerrada | Pendiente de habilitar el perfil público de comercio; después, publicar el AAB y reunir 12 testers |
+| AAB instalado y probado | **Hecho en emulador Android 15**: instalación con bundletool, login de negocio, agenda y datos reales de la API de producción |
+| Dispositivo Android físico | Pendiente de instalación por el usuario con el enlace de prueba interna |
+| Declaración de comerciante de la UE | Pendiente (aviso de Play, fecha límite feb 2027) |
+
+### Lo que falta para publicar
+
+1. **Perfil público de comercio (lo exige Play antes de la prueba cerrada).** En Play Console se eligió el perfil de pagos existente de la cuenta, pero el formulario no se envió porque exige aceptar los Términos de Servicio de Google Payments con datos legales del titular: nombre público del comercio, tipo de producto, correo de atención al cliente y descriptor de tarjeta. No inventar esos datos.
+2. **Precio.** Después de guardar el perfil de comercio, abrir el paso de precios y elegir **Gratis**. El AAB no tiene compras ni suscripciones activas.
+3. **Prueba cerrada.** Crear el lanzamiento en el canal cerrado con el mismo AAB ya subido. Añadir una lista de correo con **12 cuentas de Google reales** que hayan aceptado la invitación y mantenerlas en la prueba, sin interrupción, durante **14 días**.
+4. **Producción.** Cuando se cumpla lo anterior, responder las preguntas de la solicitud de acceso a producción. No se debe solicitar antes de tiempo.
+5. **Correo de revisión / cuentas de prueba.** Están declaradas en Acceso a la app: `demo.negocio@melon.test` y `demo.cliente@melon.test`. La contraseña no se guarda en este documento ni en el repositorio.
+
+### Recursos de la ficha
+
+- `apps/app/store-assets/icon-512.png`: icono de la tienda, 512×512.
+- `apps/app/store-assets/feature-graphic-1024x500.png`: gráfico destacado.
+- `apps/app/store-assets/screenshot-1-negocios.png`: directorio público, 1080×1920.
+- `apps/app/store-assets/screenshot-2-servicios.png`: ficha de Demo Peluquería, 1080×1920.
+- `apps/app/store-assets/screenshot-3-agenda.png`: agenda real del negocio con citas, 1080×1920.
+- `apps/app/store-assets/screenshot-4-ingreso.png`: inicio de sesión de Melon, 1080×1920.
+- El AAB final usado en Play está en `C:\Users\varga\Desktop\acces Melon\melon-1.1.0.aab` (no se versiona por tamaño).
+
+### Notas del lanzamiento interno
+
+- El canal interno quedó **Activo** con la última versión `Melon 1.1.0 (1) - prueba interna`.
+- Mientras la ficha esté en revisión, Play muestra el nombre temporal `com.melon.miapp (unreviewed)` a los testers internos.
+- Las dos advertencias de Play no bloquean la publicación: no había testers al crear la versión y no se aportó archivo de desofuscación porque R8/ProGuard no está habilitado.
+- El enlace de invitación del canal es privado y se obtiene en **Probar y publicar → Prueba interna → Testers → Copiar enlace**. No debe publicarse en el repositorio.
+
+## Historia del despliegue inicial (referencia)
+
+La cuenta personal nueva necesita 12 testers durante 14 días antes de producción. El backend y la ficha ya están listos; los pasos manuales que siguen son la guía original y se conservan como referencia.
 
 ## 1. Cuenta de desarrollador
 
