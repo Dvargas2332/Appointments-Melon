@@ -42,6 +42,8 @@ type SelectFieldProps = {
   hint?: string;
 };
 
+const MAX_IMAGE_DATA_URI_LENGTH = 180 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const nullable = (value: string) => (value.trim() ? value.trim() : null);
 
 function SelectField({ label, value, display, options, open, onToggle, onSelect, hint }: SelectFieldProps) {
@@ -115,7 +117,18 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
       });
       if (result.canceled || !result.assets?.[0]?.base64) return;
       const asset = result.assets[0];
-      setLogoUrl(`data:${asset.mimeType || "image/jpeg"};base64,${asset.base64}`);
+      const mimeType = (asset.mimeType || "image/jpeg").toLowerCase();
+      if (!ALLOWED_IMAGE_TYPES.has(mimeType)) {
+        notify("Formato no admitido", "Elige una imagen JPEG, PNG o WebP.", "error");
+        return;
+      }
+      const dataUri = `data:${mimeType};base64,${asset.base64}`;
+      if (dataUri.length > MAX_IMAGE_DATA_URI_LENGTH) {
+        notify("Imagen demasiado grande", "El logo no puede superar 180 KB. Elige una imagen más pequeña.", "error");
+        return;
+      }
+      setLogoUrl(dataUri);
+      setError(null);
     } catch (err) {
       notify("No se pudo abrir la galería", getErrorMessage(err, "Intenta de nuevo."), "error");
     }
@@ -128,6 +141,10 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
     }
     if (!DateTime.now().setZone(timezone).isValid) {
       setError("La zona horaria no es válida.");
+      return;
+    }
+    if (logoUrl?.startsWith("data:") && logoUrl.length > MAX_IMAGE_DATA_URI_LENGTH) {
+      setError("El logo no puede superar 180 KB.");
       return;
     }
     setSaving(true);
@@ -183,7 +200,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
               )}
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.logoTitle}>Logo del negocio</Text>
-                <Text style={sharedStyles.hint}>Se muestra en tu tarjeta de negocio.</Text>
+                <Text style={sharedStyles.hint}>JPEG, PNG o WebP de hasta 180 KB.</Text>
                 <View style={styles.logoActions}>
                   <Pressable onPress={pickLogo} hitSlop={6}>
                     <Text style={styles.logoAction}>{logoUrl ? "Cambiar foto" : "Elegir foto"}</Text>
@@ -204,6 +221,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
               value={name}
               onChangeText={(value) => { setName(value); setError(null); }}
               autoComplete="organization"
+              maxLength={120}
             />
 
             <View style={styles.pairRow}>
@@ -215,6 +233,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
                   onChangeText={setCategory}
                   placeholder="Peluquería, spa, consultorio"
                   autoComplete="off"
+                  maxLength={120}
                 />
               </View>
               <View style={styles.pairItem}>
@@ -226,6 +245,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
                   placeholder="+506 8888 8888"
                   keyboardType="phone-pad"
                   autoComplete="off"
+                  maxLength={32}
                 />
               </View>
             </View>
@@ -238,6 +258,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
               onChangeText={setAddress}
               placeholder="Calle, número, referencia"
               autoComplete="off"
+              maxLength={240}
             />
 
             <View style={styles.pairRow}>
@@ -248,6 +269,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
                   value={country}
                   onChangeText={setCountry}
                   autoComplete="off"
+                  maxLength={120}
                 />
               </View>
               <View style={styles.pairItem}>
@@ -257,6 +279,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
                   value={region}
                   onChangeText={setRegion}
                   autoComplete="off"
+                  maxLength={120}
                 />
               </View>
             </View>
