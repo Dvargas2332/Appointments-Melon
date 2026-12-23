@@ -1,19 +1,7 @@
+# Producción con Supabase: la base de datos es PostgreSQL gestionado y ya no
+# corre dentro de Docker. DATABASE_URL y DIRECT_URL se leen de
+# services/api/.env.production.
 services:
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-melon}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en el archivo de entorno}
-      POSTGRES_DB: ${POSTGRES_DB:-melon_db}
-    volumes:
-      - melon_pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-melon} -d ${POSTGRES_DB:-melon_db}"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
   # Aplica las migraciones pendientes antes de arrancar la API.
   migrate:
     build:
@@ -23,9 +11,6 @@ services:
     command: npx prisma migrate deploy
     working_dir: /workspace/services/api
     env_file: services/api/.env.production
-    depends_on:
-      db:
-        condition: service_healthy
     restart: "no"
 
   api:
@@ -36,8 +21,6 @@ services:
     restart: unless-stopped
     env_file: services/api/.env.production
     depends_on:
-      db:
-        condition: service_healthy
       migrate:
         condition: service_completed_successfully
     expose:
@@ -63,6 +46,5 @@ services:
         condition: service_started
 
 volumes:
-  melon_pgdata:
   caddy_data:
   caddy_config:

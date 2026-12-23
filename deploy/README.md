@@ -4,8 +4,10 @@
 
 ```text
 Internet → Caddy (80/443) → API (3000)
-                          ↘ PostgreSQL (solo red interna)
+                          ↘ Supabase PostgreSQL (gestionado, TLS)
 ```
+
+La base de datos ya no es un contenedor local: el compose de producción solo levanta `migrate`, `api` y `caddy` y usa el proyecto Supabase `melon-mobile`.
 
 ## Preparación
 
@@ -20,7 +22,7 @@ cd Appointments-Melon
 cp services/api/.env.production.example services/api/.env.production
 ```
 
-Configura `DOMAIN`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `CORS_ORIGINS`, `TRUST_PROXY_HOPS=1`, un `JWT_SECRET` aleatorio de al menos 32 caracteres y `JWT_EXPIRES_IN=15m`. No versiones `.env.production`.
+Configura `DOMAIN`, `DATABASE_URL` (pooler de transacciones, puerto 6543), `DIRECT_URL` (pooler de sesiones, puerto 5432, usado por Prisma para migrar), `CORS_ORIGINS`, `TRUST_PROXY_HOPS=1`, un `JWT_SECRET` aleatorio de al menos 32 caracteres y `JWT_EXPIRES_IN=15m`. No versiones `.env.production`.
 
 ```bash
 docker compose --env-file services/api/.env.production -f docker-compose.prod.yml up -d --build
@@ -39,6 +41,8 @@ EXPO_PUBLIC_LEGAL_BASE_URL=https://api.example.com
 Los builds de producción rechazan URLs HTTP o ausentes.
 
 ## Respaldos cifrados
+
+Con Supabase, usa los respaldos gestionados del proyecto (Supabase Dashboard → Database → Backups). El script siguiente corresponde al PostgreSQL propio/local y no forma parte del compose de producción con Supabase.
 
 `deploy/backup.sh` genera un dump PostgreSQL en formato custom y lo cifra con AES-256 y PBKDF2 antes de escribir el archivo final. Usa `umask 077`, permisos 600 y retención local de 30 días. La clave debe estar en un gestor de secretos o en un archivo de entorno accesible solo por el usuario de respaldo; no en el repositorio ni en el entorno de la API.
 
