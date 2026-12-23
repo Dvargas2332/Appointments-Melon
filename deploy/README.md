@@ -1,100 +1,76 @@
-# Despliegue del backend en AWS
+# Despliegue y respaldos de Melon
 
-El backend corre completo en un solo servidor: API, PostgreSQL y HTTPS. No usa RDS ni balanceadores.
+## Arquitectura
 
-```
+```text
 Internet → Caddy (80/443) → API (3000)
                           ↘ PostgreSQL (solo red interna)
 ```
 
-## 1. Instancia
+## Preparación
 
-- EC2 con Ubuntu 24.04, `t4g.small` (2 GB) y 20 GB de disco.
-- Security Group:
-  - `22` desde tu IP.
-  - `80` y `443` desde `0.0.0.0/0`.
-  - El puerto `3000` **no** se abre.
-- Elastic IP asociada a la instancia.
-
-## 2. DNS
-
-Crea un registro `A` para el dominio de la API, por ejemplo `api.melon.app`, apuntando a la Elastic IP. Espera a que propague antes de levantar Caddy: el certificado se pide en el primer arranque.
-
-## 3. Preparar el servidor
-
-```bash
-sudo apt update && sudo apt upgrade -y
-sudo apt install -y docker.io docker-compose-v2 git
-sudo usermod -aG docker $USER
-```
-
-Cierra la sesión SSH y vuelve a entrar para aplicar el grupo.
-
-## 4. Código y entorno
+- Ubuntu 24.04, Docker y Docker Compose.
+- Security Group: SSH solo desde la IP administrativa; 80/443 públicos; 3000 y 5432 cerrados.
+- Dominio con registro A hacia la instancia; Caddy obtiene y renueva el certificado.
+- Volúmenes EBS cifrados con KMS. La clave y los respaldos deben tener políticas de acceso separadas de las credenciales de la aplicación.
 
 ```bash
 git clone https://github.com/Dvargas2332/Appointments-Melon.git
 cd Appointments-Melon
 cp services/api/.env.production.example services/api/.env.production
-nano services/api/.env.production
 ```
 
-Completa como mínimo:
-
-- `DOMAIN`: `api.melon.app`
-- `POSTGRES_PASSWORD` y el mismo valor dentro de `DATABASE_URL`
-- `JWT_SECRET`: cadena larga y aleatoria
-- `CORS_ORIGINS`: `https://api.melon.app`
-- Credenciales de Google si ya las tienes
-
-## 5. Levantar
+Configura `DOMAIN`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `CORS_ORIGINS`, `TRUST_PROXY_HOPS=1`, un `JWT_SECRET` aleatorio de al menos 32 caracteres y `JWT_EXPIRES_IN=15m`. No versiones `.env.production`.
 
 ```bash
 docker compose --env-file services/api/.env.production -f docker-compose.prod.yml up -d --build
+curl --fail https://api.example.com/health
 ```
 
-El servicio `migrate` aplica las migraciones y termina; después arranca la API y Caddy pide el certificado.
+## App
 
-## 6. Comprobar
+Configura en EAS, nunca una IP rígida en `eas.json`:
+
+```text
+EXPO_PUBLIC_API_BASE_URL=https://api.example.com
+EXPO_PUBLIC_LEGAL_BASE_URL=https://api.example.com
+```
+
+Los builds de producción rechazan URLs HTTP o ausentes.
+
+## Respaldos cifrados
+
+`deploy/backup.sh` genera un dump PostgreSQL en formato custom y lo cifra con AES-256 y PBKDF2 antes de escribir el archivo final. Usa `umask 077`, permisos 600 y retención local de 30 días. La clave debe estar en un gestor de secretos o en un archivo de entorno accesible solo por el usuario de respaldo; no en el repositorio ni en el entorno de la API.
 
 ```bash
-curl https://api.melon.app/health
-curl https://api.melon.app/legal/privacy
+sudo install -d -m 700 /var/backups/melon
+export BACKUP_ENCRYPTION_KEY='clave-independiente-larga-y-aleatoria'
+export BACKUP_DIR=/var/backups/melon
+export RETENTION_DAYS=30
+bash deploy/backup.sh
 ```
 
-La segunda debe devolver la política de privacidad.
+Para copia externa opcional, configura `BACKUP_S3_URI=s3://bucket-ruta`. El bucket debe bloquear acceso público, usar cifrado, versionado y una regla de ciclo de vida que elimine versiones antiguas a los 30 días. Con KMS, restringe `kms:Decrypt` al rol de restauración.
 
-## 7. Apuntar la app al backend
+Programa el script con un timer de systemd o cron y supervisa que termine correctamente. Un respaldo no se considera válido hasta comprobar su restauración.
 
-En `apps/app/.env` y en el perfil `production` de `eas.json`:
+## Restauración
 
-```env
-EXPO_PUBLIC_API_BASE_URL=https://api.melon.app
-EXPO_PUBLIC_LEGAL_BASE_URL=https://api.melon.app
-```
-
-## 8. Respaldos
-
-Respaldo diario de la base a un archivo comprimido:
+Detén la API y restaura sobre una base vacía de recuperación. No pruebes sobre producción:
 
 ```bash
-docker compose --env-file services/api/.env.production -f docker-compose.prod.yml \
-  exec -T db pg_dump -U melon melon_db | gzip > ~/melon-$(date +%F).sql.gz
+export BACKUP_ENCRYPTION_KEY='la-clave-del-respaldo'
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+  -pass env:BACKUP_ENCRYPTION_KEY -in /var/backups/melon/ARCHIVO.pgdump.enc \
+  | docker compose --env-file services/api/.env.production -f docker-compose.prod.yml \
+      exec -T db pg_restore -U melon -d melon_db_restore --clean --if-exists --no-owner --no-privileges
 ```
 
-Puedes dejarlo en un cron y subir el archivo a S3 (5 GB gratuitos) o conservar los últimos 7 días en el servidor.
+Verifica conteos y una lectura de la aplicación en un entorno aislado. Las eliminaciones de cuentas pueden permanecer en copias cifradas hasta que caduquen; tras una restauración por desastre deben reaplicarse las solicitudes de borrado registradas durante la ventana cubierta por la copia.
 
-Restaurar:
+## Operación
 
-```bash
-gunzip -c ~/melon-2026-12-02.sql.gz | \
-  docker compose --env-file services/api/.env.production -f docker-compose.prod.yml \
-  exec -T db psql -U melon -d melon_db
-```
-
-## Notas
-
-- Cambiar cualquier variable: edita `.env.production` y ejecuta `docker compose ... up -d`.
-- Ver registros: `docker compose ... logs -f api`.
-- Actualizar el código: `git pull` y repite el `up -d --build`.
-- El certificado se renueva solo; los datos de Caddy viven en el volumen `caddy_data`.
+- Revisa `docker compose ... logs -f api` sin registrar tokens ni contenido sensible.
+- Ejecuta las migraciones antes de iniciar la API nueva.
+- Mantén CORS, OAuth y secretos fuera de Git.
+- El rate limiting de aplicación es por instancia; si se escala horizontalmente, sustitúyelo por un almacén compartido.

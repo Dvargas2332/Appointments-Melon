@@ -5,276 +5,49 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Política de Privacidad — Melon</title>
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f6f7fb; color: #0f172a; line-height: 1.7; }
-    .wrap { max-width: 760px; margin: 0 auto; padding: 48px 24px 80px; }
-    h1 { font-size: 2rem; font-weight: 800; color: #3f9f57; margin-bottom: 4px; }
-    .meta { font-size: 0.85rem; color: #6b7280; margin-bottom: 40px; }
-    h2 { font-size: 1.1rem; font-weight: 700; margin: 32px 0 10px; color: #0f172a; }
-    h3 { font-size: 0.95rem; font-weight: 700; margin: 20px 0 6px; color: #1e293b; }
-    p, li { font-size: 0.93rem; color: #1e293b; margin-bottom: 8px; }
-    ul, ol { padding-left: 20px; margin-bottom: 10px; }
-    a { color: #3f9f57; }
-    .divider { border: none; border-top: 1px solid #e6e7ed; margin: 40px 0; }
-    .badge { display: inline-block; background: #e8f5ea; color: #3f9f57; font-size: 0.75rem; font-weight: 700; padding: 2px 10px; border-radius: 20px; margin-bottom: 16px; }
-    .highlight { background: #fffbeb; border-left: 4px solid #f4c362; padding: 12px 16px; border-radius: 4px; margin: 12px 0; font-size: 0.9rem; }
-    table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 0.88rem; }
-    th { background: #e8f5ea; text-align: left; padding: 8px 12px; font-weight: 700; }
-    td { padding: 8px 12px; border-bottom: 1px solid #e6e7ed; vertical-align: top; }
-    .toc { background: #fff; border: 1px solid #e6e7ed; border-radius: 8px; padding: 20px 24px; margin-bottom: 36px; }
-    .toc p { font-weight: 700; margin-bottom: 8px; }
-    .toc ol { margin: 0; }
-    .toc li { margin-bottom: 4px; }
-    .footer-copy { margin-top: 24px; font-size: 0.8rem; color: #6b7280; }
+    *{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f6f7fb;color:#172033;line-height:1.65;margin:0}.wrap{max-width:760px;margin:auto;padding:44px 24px 70px}h1{color:#34854b;font-size:2rem;margin:0}h2{font-size:1.1rem;margin-top:30px}p,li{font-size:.94rem}.meta{color:#687386;font-size:.85rem}table{width:100%;border-collapse:collapse;background:#fff}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5e8ee;vertical-align-top}th{background:#e9f5eb}a{color:#34854b}.note{background:#fff;border-left:4px solid #65a873;padding:12px 16px;margin:20px 0}
   </style>
 </head>
-<body>
-<div class="wrap">
+<body><main class="wrap">
   <h1>Política de Privacidad</h1>
-  <p class="meta">Última actualización: 2 de diciembre de 2026 &nbsp;·&nbsp; Versión 1.2</p>
-  <span class="badge">Melon — Agenda de Citas</span>
+  <p class="meta">Última actualización: 22 de noviembre de 2026 · Versión 1.3</p>
+  <p>Responsable: <strong>Kazehanacloud / Diego Vargas Almengor</strong>. Contacto: <a href="mailto:vargas.almengor@gmail.com">vargas.almengor@gmail.com</a>.</p>
+  <div class="note">Esta política describe el funcionamiento actual de Melon. No afirma cifrado en reposo del servidor ni servicios de mensajería que no estén habilitados.</div>
 
-  <div class="highlight">
-    Su privacidad es importante para nosotros. Esta Política explica qué datos recopilamos, por qué, cómo los usamos y cuáles son sus derechos. Léala con atención antes de usar la App.
-  </div>
+  <h2>1. Datos tratados</h2>
+  <p>Tratamos nombre, correo, teléfono opcional, contraseña como hash bcrypt, foto opcional, datos del negocio, servicios, horarios, citas, actividades y avisos dentro de la app. Con OAuth usamos el correo verificado y el nombre devueltos por el proveedor; los campos de identidad enviados por el cliente no sustituyen esa verificación.</p>
 
-  <div class="toc">
-    <p>Tabla de Contenidos</p>
-    <ol>
-      <li><a href="#p1">Responsable del Tratamiento</a></li>
-      <li><a href="#p2">Datos que Recopilamos</a></li>
-      <li><a href="#p3">Permisos del Dispositivo</a></li>
-      <li><a href="#p4">Finalidad y Base Legal del Tratamiento</a></li>
-      <li><a href="#p5">Menores de Edad</a></li>
-      <li><a href="#p6">Compartición de Datos con Terceros</a></li>
-      <li><a href="#p7">Transferencias Internacionales</a></li>
-      <li><a href="#p8">Seguridad de los Datos</a></li>
-      <li><a href="#p9">Retención de Datos</a></li>
-      <li><a href="#p10">Sus Derechos</a></li>
-      <li><a href="#p11">Derechos Específicos por Región</a></li>
-      <li><a href="#p12">Cookies y Almacenamiento Local</a></li>
-      <li><a href="#p13">Notificaciones</a></li>
-      <li><a href="#p14">Cambios a esta Política</a></li>
-      <li><a href="#p15">Contacto y Reclamaciones</a></li>
-    </ol>
-  </div>
+  <h2>2. Permisos del dispositivo</h2>
+  <ul>
+    <li><strong>Ubicación:</strong> opcional, para negocios cercanos y autocompletar país o región. Las coordenadas se procesan en el dispositivo.</li>
+    <li><strong>Fotos:</strong> opcional, para seleccionar avatar o logo. Solo se envía la imagen elegida.</li>
+    <li><strong>Calendario:</strong> opcional y solo al pulsar Sincronizar. Melon crea, actualiza o elimina únicamente eventos vinculados a citas de Melon. No importa ni lee en lote los demás eventos del calendario.</li>
+  </ul>
 
-  <!-- 1 -->
-  <h2 id="p1">1. Responsable del Tratamiento</h2>
-  <p><strong>Kazehanacloud / Diego Vargas Almengor</strong> es el responsable del tratamiento de los datos personales recopilados a través de la aplicación <strong>Melon</strong>.</p>
-  <p>Correo de contacto para asuntos de privacidad: <a href="mailto:vargas.almengor@gmail.com">vargas.almengor@gmail.com</a></p>
-  <p>Tiempo de respuesta máximo: 30 días hábiles desde la recepción de la solicitud.</p>
+  <h2>3. Sesiones y almacenamiento local</h2>
+  <p>Los tokens se guardan en SecureStore en la app nativa. El access token dura 15 minutos; el refresh token rota y se almacena en el servidor solo como hash. Cerrar sesión revoca la sesión en el servidor y elimina credenciales y datos locales vinculados a la cuenta. Si se detecta reutilización de un refresh token, se revocan las sesiones de la cuenta.</p>
+  <p>AsyncStorage conserva únicamente actividades locales e identificadores de eventos de calendario, separados por usuario y eliminados al cerrar sesión. En web, las credenciales no se persisten entre reinicios porque SecureStore no está disponible.</p>
 
-  <!-- 2 -->
-  <h2 id="p2">2. Datos que Recopilamos</h2>
-  <h3>2.1 Datos proporcionados directamente por el usuario</h3>
+  <h2>4. Finalidades y terceros</h2>
+  <p>Usamos los datos para autenticar cuentas, gestionar agendas, mostrar disponibilidad, mantener avisos y prevenir abuso. Alojamiento: AWS. Autenticación opcional: Google u otro proveedor elegido. No vendemos datos personales ni procesamos tarjetas en la versión actual.</p>
+
+  <h2>5. Retención</h2>
   <table>
-    <tr><th>Categoría</th><th>Datos específicos</th></tr>
-    <tr><td>Identificación</td><td>Nombre completo, correo electrónico, contraseña (almacenada con hash bcrypt)</td></tr>
-    <tr><td>Contacto</td><td>Número de teléfono (opcional)</td></tr>
-    <tr><td>Perfil</td><td>Foto de perfil (opcional), estado de visibilidad</td></tr>
-    <tr><td>Datos de negocio</td><td>Nombre del negocio, categoría, dirección, teléfono, moneda, zona horaria, días y horarios de atención, servicios y precios (solo cuentas Empresa)</td></tr>
-    <tr><td>Contenido de citas</td><td>Notas del cliente, notas del negocio, historial de citas</td></tr>
-    <tr><td>Motivo de baja</td><td>Motivo y comentario opcional al eliminar la cuenta (se guarda sin vínculo con la cuenta borrada)</td></tr>
+    <tr><th>Dato</th><th>Plazo máximo</th></tr>
+    <tr><td>Cuenta y datos operativos</td><td>Mientras la cuenta esté activa</td></tr>
+    <tr><td>Citas</td><td>2 años</td></tr>
+    <tr><td>Notificaciones</td><td>90 días</td></tr>
+    <tr><td>Motivo de baja anonimizado</td><td>24 meses</td></tr>
+    <tr><td>Sesiones revocadas o expiradas</td><td>7 días desde su expiración o revocación</td></tr>
+    <tr><td>Respaldos cifrados</td><td>30 días</td></tr>
   </table>
 
-  <h3>2.2 Datos recopilados automáticamente</h3>
-  <table>
-    <tr><th>Categoría</th><th>Datos específicos</th></tr>
-    <tr><td>Ubicación</td><td>País, región y ciudad inferidos en el dispositivo, solo con permiso explícito. Las coordenadas no se envían ni se almacenan en los servidores de Melon.</td></tr>
-    <tr><td>Técnicos</td><td>Dirección IP en los registros del servidor, tipo de dispositivo, sistema operativo, versión de la App, zona horaria</td></tr>
-    <tr><td>Uso</td><td>Citas creadas/canceladas, servicios consultados, frecuencia de uso</td></tr>
-    <tr><td>Calendario</td><td>Eventos creados en el calendario del dispositivo cuando el usuario pulsa Sincronizar, solo con permiso. No se envían a Melon.</td></tr>
-  </table>
+  <h2>6. Eliminación de cuenta</h2>
+  <p>Al confirmar con la contraseña se eliminan perfil, sesiones, notificaciones, actividades y citas de la cuenta. En una cuenta de negocio también se eliminan sus negocios, servicios y horarios. El motivo de baja se conserva sin correo ni identificador de usuario hasta 24 meses. Las copias cifradas se eliminan por caducidad dentro de sus 30 días de retención; tras una restauración deben reaplicarse las bajas correspondientes.</p>
 
-  <h3>2.3 Datos de pago</h3>
-  <p>La App <strong>no procesa pagos</strong> ni cobra membresías en su versión actual. El precio de cada servicio lo fija el negocio y, si corresponde, el pago se realiza directamente entre el cliente y el negocio, fuera de la App. El Operador no recibe ni almacena datos de tarjetas de crédito o débito.</p>
+  <h2>7. Seguridad</h2>
+  <p>Aplicamos HTTPS en producción, contraseñas bcrypt, límites de solicitudes y tamaño de entrada, autorización por propietario o cliente, tokens con expiración, rotación y revocación. El despliegue debe mantener volúmenes y copias externas cifrados y accesos administrativos restringidos. Ningún sistema es completamente seguro.</p>
 
-  <!-- 3 -->
-  <h2 id="p3">3. Permisos del Dispositivo</h2>
-  <table>
-    <tr><th>Permiso</th><th>Para qué se usa</th><th>¿Se comparte?</th><th>¿Obligatorio?</th></tr>
-    <tr><td>Ubicación GPS (en uso)</td><td>Mostrar negocios cercanos y autocompletar país/región. Se procesa en el dispositivo; no se envía a Melon</td><td>No se comparte con terceros</td><td>No</td></tr>
-    <tr><td>Galería / fotos</td><td>Seleccionar el logo del negocio o la foto de perfil</td><td>La imagen se almacena en nuestros servidores solo si el usuario la sube</td><td>No</td></tr>
-    <tr><td>Calendario del dispositivo</td><td>Crear, actualizar y eliminar las citas en la agenda personal, únicamente si el usuario lo activa</td><td>No se comparte con terceros</td><td>No</td></tr>
-  </table>
-  <p>Puede revocar cualquier permiso en cualquier momento desde <strong>Configuración → Aplicaciones → Melon → Permisos</strong>. La revocación no afecta los datos previamente recopilados ni el tratamiento ya realizado.</p>
-
-  <!-- 4 -->
-  <h2 id="p4">4. Finalidad y Base Legal del Tratamiento</h2>
-  <table>
-    <tr><th>Finalidad</th><th>Base legal</th></tr>
-    <tr><td>Crear y gestionar su cuenta</td><td>Ejecución del contrato</td></tr>
-    <tr><td>Permitir agendamiento de citas</td><td>Ejecución del contrato</td></tr>
-    <tr><td>Mostrar avisos y recordatorios dentro de la App</td><td>Ejecución del contrato</td></tr>
-    <tr><td>Mostrar negocios por ubicación</td><td>Consentimiento (permiso GPS)</td></tr>
-    <tr><td>Registrar el motivo de baja para mejorar el servicio</td><td>Interés legítimo</td></tr>
-    <tr><td>Sincronizar con calendario del dispositivo</td><td>Consentimiento explícito</td></tr>
-    <tr><td>Análisis de uso y mejora del servicio</td><td>Interés legítimo</td></tr>
-    <tr><td>Prevención de fraude y seguridad</td><td>Interés legítimo / Obligación legal</td></tr>
-    <tr><td>Cumplimiento de requerimientos legales</td><td>Obligación legal</td></tr>
-  </table>
-
-  <!-- 5 -->
-  <h2 id="p5">5. Menores de Edad</h2>
-  <p>La App <strong>no está dirigida a menores de 13 años</strong>. No recopilamos intencionalmente datos personales de niños menores de 13 años. Esto cumple con:</p>
-  <ul>
-    <li><strong>COPPA</strong> (Children's Online Privacy Protection Act) — EE.UU.</li>
-    <li>Las leyes equivalentes de protección de menores en las jurisdicciones donde opera la App.</li>
-  </ul>
-  <p>Los usuarios de entre 13 y 17 años deben contar con el consentimiento verificable de su padre, madre o tutor legal. Las cuentas de Empresa requieren mayoría de edad (18+).</p>
-  <p>Si tenemos conocimiento de que hemos recopilado datos de un menor de 13 años sin el consentimiento requerido, eliminaremos dicha información de inmediato. Para reportar este caso: <a href="mailto:vargas.almengor@gmail.com">vargas.almengor@gmail.com</a>.</p>
-
-  <!-- 6 -->
-  <h2 id="p6">6. Compartición de Datos con Terceros</h2>
-  <p><strong>No vendemos, alquilamos ni comercializamos sus datos personales.</strong> Compartimos información únicamente en los siguientes casos:</p>
-  <table>
-    <tr><th>Tercero</th><th>Datos compartidos</th><th>Propósito</th></tr>
-    <tr><td>Amazon Web Services (AWS)</td><td>Datos alojados en el servidor: cuenta, negocio, servicios, citas y logos</td><td>Alojamiento de la API y la base de datos</td></tr>
-    <tr><td>Google LLC</td><td>Correo y nombre, solo si el usuario elige iniciar sesión con Google</td><td>Autenticación OAuth</td></tr>
-    <tr><td>Autoridades competentes</td><td>Según lo requerido por ley</td><td>Cumplimiento legal, órdenes judiciales</td></tr>
-  </table>
-  <p>Los proveedores de infraestructura están sujetos a acuerdos de procesamiento de datos (DPA) y obligaciones de confidencialidad. No tienen autorización para usar sus datos para fines distintos a los contratados.</p>
-
-  <!-- 7 -->
-  <h2 id="p7">7. Transferencias Internacionales de Datos</h2>
-  <p>Sus datos pueden ser procesados en:</p>
-  <ul>
-    <li><strong>Estados Unidos:</strong> Servidor de aplicaciones y base de datos en AWS.</li>
-    <li><strong>Estados Unidos:</strong> Verificación de identidad de Google cuando se usa ese inicio de sesión.</li>
-  </ul>
-  <p>Garantizamos que estas transferencias se realizan con salvaguardas adecuadas:</p>
-  <ul>
-    <li>Acuerdos contractuales estándar con los proveedores.</li>
-    <li>Cifrado en tránsito (TLS 1.2/1.3) y en reposo.</li>
-    <li>Para usuarios en la UE/EEE: cumplimos con las cláusulas contractuales tipo (SCCs) del RGPD cuando aplique.</li>
-  </ul>
-
-  <!-- 8 -->
-  <h2 id="p8">8. Seguridad de los Datos</h2>
-  <p>Implementamos medidas técnicas y organizativas apropiadas para proteger sus datos:</p>
-  <ul>
-    <li>Transmisión cifrada mediante <strong>TLS 1.2/1.3</strong>.</li>
-    <li>Contraseñas almacenadas con <strong>hash bcrypt</strong> (nunca en texto plano).</li>
-    <li>Autenticación mediante <strong>JWT</strong> con expiración configurada.</li>
-    <li>Servidor detrás de un proxy inverso con HTTPS y cabeceras de seguridad HTTP.</li>
-    <li>Acceso restringido a datos de producción por principio de mínimo privilegio.</li>
-    <li>Contenedor de aplicación ejecutado como usuario no-root.</li>
-  </ul>
-  <p>Ningún sistema es 100% seguro. En caso de brecha de seguridad que afecte sus datos personales, le notificaremos en el plazo exigido por la legislación aplicable (generalmente 72 horas para notificación a autoridades, y sin demora indebida para notificación a usuarios afectados).</p>
-
-  <!-- 9 -->
-  <h2 id="p9">9. Retención de Datos</h2>
-  <table>
-    <tr><th>Tipo de dato</th><th>Período de retención</th></tr>
-    <tr><td>Datos de cuenta activa</td><td>Mientras la cuenta esté activa</td></tr>
-    <tr><td>Historial de citas</td><td>Mientras la cuenta esté activa; 2 años desde la cita como máximo</td></tr>
-    <tr><td>Motivo de baja</td><td>Hasta 24 meses, sin vínculo con la cuenta eliminada</td></tr>
-    <tr><td>Registros de seguridad (logs)</td><td>90 días</td></tr>
-    <tr><td>Datos tras eliminación de cuenta</td><td>Perfil, citas e historial se eliminan de inmediato al confirmar la baja</td></tr>
-  </table>
-
-  <!-- 10 -->
-  <h2 id="p10">10. Sus Derechos</h2>
-  <p>Dependiendo de su jurisdicción, usted tiene derecho a:</p>
-  <ul>
-    <li><strong>Acceso:</strong> Solicitar una copia de sus datos personales que tratamos.</li>
-    <li><strong>Rectificación:</strong> Corregir datos inexactos o incompletos.</li>
-    <li><strong>Eliminación ("derecho al olvido"):</strong> Solicitar la supresión de sus datos cuando no exista obligación legal de conservarlos.</li>
-    <li><strong>Portabilidad:</strong> Recibir sus datos en formato estructurado, de uso común y legible por máquina.</li>
-    <li><strong>Oposición:</strong> Oponerse al tratamiento basado en interés legítimo.</li>
-    <li><strong>Limitación:</strong> Solicitar que restrinjamos el tratamiento de sus datos en determinadas circunstancias.</li>
-    <li><strong>Retirar consentimiento:</strong> En cualquier momento para los tratamientos basados en consentimiento, sin afectar la licitud del tratamiento previo.</li>
-    <li><strong>No discriminación:</strong> No será discriminado por ejercer sus derechos de privacidad.</li>
-  </ul>
-  <p>Para ejercer cualquiera de estos derechos, envíe su solicitud a <a href="mailto:vargas.almengor@gmail.com">vargas.almengor@gmail.com</a> indicando su nombre, correo registrado y el derecho que desea ejercer. Responderemos en un plazo máximo de 30 días.</p>
-  <p>La eliminación de la cuenta también se puede solicitar desde la App (Información → Eliminar cuenta) o en la página <a href="/legal/deletion">Eliminar mi cuenta</a>.</p>
-
-  <!-- 11 -->
-  <h2 id="p11">11. Derechos Específicos por Región</h2>
-
-  <h3>11.1 Estados Unidos — CCPA / CPRA (California)</h3>
-  <p>Los residentes de California tienen los siguientes derechos adicionales bajo la CCPA/CPRA:</p>
-  <ul>
-    <li>Derecho a saber qué información personal recopilamos, usamos, divulgamos y vendemos.</li>
-    <li>Derecho a eliminar su información personal.</li>
-    <li>Derecho a optar por no participar en la "venta" de información personal. <strong>Aclaración: No vendemos datos personales.</strong></li>
-    <li>Derecho a la no discriminación por ejercer sus derechos CCPA.</li>
-    <li>Derecho a corregir información personal inexacta.</li>
-    <li>Derecho a limitar el uso de información sensible.</li>
-  </ul>
-  <p>Para solicitudes CCPA: <a href="mailto:vargas.almengor@gmail.com">vargas.almengor@gmail.com</a></p>
-
-  <h3>11.2 Canadá — PIPEDA / Ley 25 (Quebec)</h3>
-  <p>Cumplimos con los 10 principios de privacidad de PIPEDA. Los residentes de Quebec tienen derechos adicionales bajo la Ley 25 (en vigor desde 2023), incluyendo el derecho a la desindexación y a la portabilidad. Puede retirar su consentimiento en cualquier momento con efecto futuro.</p>
-
-  <h3>11.3 México — LFPDPPP</h3>
-  <p>Tiene los derechos ARCO (Acceso, Rectificación, Cancelación y Oposición) conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares. Para ejercerlos: <a href="mailto:vargas.almengor@gmail.com">vargas.almengor@gmail.com</a>. Responderemos en 20 días hábiles.</p>
-
-  <h3>11.4 Colombia — Ley 1581 de 2012</h3>
-  <p>Los titulares de datos en Colombia tienen los derechos de conocer, actualizar, rectificar y suprimir sus datos, así como revocar la autorización otorgada.</p>
-
-  <h3>11.5 Argentina — Ley 25.326</h3>
-  <p>Los usuarios en Argentina tienen derecho de acceso, rectificación, supresión y confidencialidad de sus datos personales conforme a la Ley de Protección de los Datos Personales.</p>
-
-  <h3>11.6 Brasil — LGPD (Lei Geral de Proteção de Dados)</h3>
-  <p>Los usuarios en Brasil tienen los derechos previstos en la LGPD, incluyendo confirmación del tratamiento, acceso, corrección, anonimización, portabilidad, eliminación, información sobre compartición y revocación del consentimiento.</p>
-
-  <h3>11.7 Japón — APPI</h3>
-  <p>Tratamos sus datos conforme a la Ley de Protección de Información Personal (APPI) y sus enmiendas. Tiene derecho a solicitar divulgación, corrección y suspensión del uso de sus datos personales.</p>
-
-  <h3>11.8 Corea del Sur — PIPA</h3>
-  <p>Cumplimos con la Personal Information Protection Act de Corea del Sur. Tiene derechos de acceso, corrección, eliminación y suspensión del tratamiento.</p>
-
-  <h3>11.9 Singapur — PDPA</h3>
-  <p>Cumplimos con la Personal Data Protection Act de Singapur, incluyendo las obligaciones de notificación de brechas (dentro de 3 días para incidentes significativos).</p>
-
-  <h3>11.10 Tailandia — PDPA</h3>
-  <p>Cumplimos con la Personal Data Protection Act de Tailandia (vigente desde 2022). Los titulares tienen derechos de acceso, rectificación, eliminación, portabilidad y oposición.</p>
-
-  <h3>11.11 Filipinas — DPA</h3>
-  <p>Cumplimos con la Data Privacy Act de Filipinas (RA 10173). Tiene derecho a ser informado, acceder, objetar, borrar o bloquear, indemnización y portabilidad de datos.</p>
-
-  <h3>11.12 Unión Europea / EEE — RGPD (uso futuro)</h3>
-  <p>Aunque la App no está actualmente dirigida al mercado europeo, en caso de acceso desde la UE/EEE aplican todos los derechos del RGPD (Arts. 15-22), incluyendo el derecho a presentar reclamación ante la autoridad de control competente de su Estado miembro. La base legal principal es el consentimiento (Art. 6.1.a) y la ejecución del contrato (Art. 6.1.b).</p>
-
-  <!-- 12 -->
-  <h2 id="p12">12. Cookies y Almacenamiento Local</h2>
-  <p>La aplicación móvil <strong>no utiliza cookies de terceros</strong>. Utilizamos almacenamiento local del dispositivo (AsyncStorage) exclusivamente para:</p>
-  <ul>
-    <li>Mantener la sesión del usuario (token JWT).</li>
-    <li>Guardar preferencias de la App (tema, idioma, configuración de notificaciones).</li>
-  </ul>
-  <p>Este almacenamiento es local en su dispositivo y puede eliminarse desinstalando la App o limpiando los datos de la aplicación desde la configuración del dispositivo.</p>
-
-  <!-- 13 -->
-  <h2 id="p13">13. Notificaciones</h2>
-  <p>La versión actual de la App <strong>no envía notificaciones push</strong>. Los avisos de reservas, confirmaciones y cancelaciones se muestran dentro de la App, en la campana, mientras la sesión está activa.</p>
-  <p>Las preferencias de recibir avisos por correo o SMS se guardan en la cuenta, pero <strong>esos canales todavía no están habilitados para envío</strong>. Si se activan, se solicitará el consentimiento correspondiente y se actualizará esta Política antes de usarlos.</p>
-  <p>La sincronización con el calendario del dispositivo es opcional y solo ocurre si usted la activa.</p>
-
-  <!-- 14 -->
-  <h2 id="p14">14. Cambios a esta Política</h2>
-  <p>Podemos actualizar esta Política de Privacidad para reflejar cambios en nuestras prácticas, tecnología o legislación aplicable. Notificaremos cambios materiales con al menos <strong>15 días de anticipación</strong> mediante:</p>
-  <ul>
-    <li>Notificación destacada en la App.</li>
-    <li>Correo electrónico a la dirección registrada.</li>
-  </ul>
-  <p>Le recomendamos revisar esta página periódicamente. La fecha de "Última actualización" en el encabezado refleja la versión vigente.</p>
-
-  <!-- 15 -->
-  <hr class="divider" />
-  <h2 id="p15">15. Contacto y Reclamaciones</h2>
-  <p>Para consultas, ejercicio de derechos, reportes de incidentes de privacidad o reclamaciones:</p>
-  <p>
-    <strong>Kazehanacloud / Diego Vargas Almengor</strong><br />
-    Correo: <a href="mailto:vargas.almengor@gmail.com">vargas.almengor@gmail.com</a><br />
-    Tiempo de respuesta: máximo 30 días hábiles.
-  </p>
-  <p>Si no recibe una respuesta satisfactoria, puede presentar una reclamación ante la autoridad de protección de datos competente en su país o jurisdicción.</p>
-  <p>Para usuarios en EE.UU. (California): también puede contactar a la California Privacy Protection Agency (CPPA).</p>
-  <p>Para usuarios en México: puede acudir al Instituto Nacional de Transparencia, Acceso a la Información y Protección de Datos Personales (INAI).</p>
-  <p class="footer-copy">© 2026 Kazehanacloud / Diego Vargas Almengor. Todos los derechos reservados.</p>
-</div>
-</body>
-</html>
+  <h2>8. Derechos y contacto</h2>
+  <p>Puedes solicitar acceso, corrección, eliminación, portabilidad u oposición cuando corresponda en tu jurisdicción. Escribe a <a href="mailto:vargas.almengor@gmail.com">vargas.almengor@gmail.com</a>. La eliminación directa está disponible en Mi cuenta → Eliminar cuenta y en <a href="/legal/deletion">esta guía</a>.</p>
+</main></body></html>
