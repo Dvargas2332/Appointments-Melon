@@ -42,9 +42,16 @@ type SelectFieldProps = {
   hint?: string;
 };
 
-const MAX_IMAGE_DATA_URI_LENGTH = 180 * 1024;
+const MAX_IMAGE_BYTES = 180_000;
+const MAX_IMAGE_DATA_URI_LENGTH = 250_000;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const nullable = (value: string) => (value.trim() ? value.trim() : null);
+
+function isImageDataUriWithinLimits(value: string) {
+  const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(value);
+  if (!match || value.length > MAX_IMAGE_DATA_URI_LENGTH) return false;
+  return Math.floor(match[2].length * 3 / 4) <= MAX_IMAGE_BYTES;
+}
 
 function SelectField({ label, value, display, options, open, onToggle, onSelect, hint }: SelectFieldProps) {
   return (
@@ -123,7 +130,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
         return;
       }
       const dataUri = `data:${mimeType};base64,${asset.base64}`;
-      if (dataUri.length > MAX_IMAGE_DATA_URI_LENGTH) {
+      if (!isImageDataUriWithinLimits(dataUri)) {
         notify("Imagen demasiado grande", "El logo no puede superar 180 KB. Elige una imagen más pequeña.", "error");
         return;
       }
@@ -143,7 +150,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
       setError("La zona horaria no es válida.");
       return;
     }
-    if (logoUrl?.startsWith("data:") && logoUrl.length > MAX_IMAGE_DATA_URI_LENGTH) {
+    if (logoUrl?.startsWith("data:") && !isImageDataUriWithinLimits(logoUrl)) {
       setError("El logo no puede superar 180 KB.");
       return;
     }
@@ -221,7 +228,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
               value={name}
               onChangeText={(value) => { setName(value); setError(null); }}
               autoComplete="organization"
-              maxLength={120}
+              maxLength={160}
             />
 
             <View style={styles.pairRow}>
@@ -233,7 +240,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
                   onChangeText={setCategory}
                   placeholder="Peluquería, spa, consultorio"
                   autoComplete="off"
-                  maxLength={120}
+                  maxLength={100}
                 />
               </View>
               <View style={styles.pairItem}>
@@ -258,7 +265,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
               onChangeText={setAddress}
               placeholder="Calle, número, referencia"
               autoComplete="off"
-              maxLength={240}
+              maxLength={300}
             />
 
             <View style={styles.pairRow}>
@@ -269,7 +276,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
                   value={country}
                   onChangeText={setCountry}
                   autoComplete="off"
-                  maxLength={120}
+                  maxLength={100}
                 />
               </View>
               <View style={styles.pairItem}>
@@ -279,7 +286,7 @@ export function BusinessProfileSheet({ business, token, onClose, onSaved }: Prop
                   value={region}
                   onChangeText={setRegion}
                   autoComplete="off"
-                  maxLength={120}
+                  maxLength={100}
                 />
               </View>
             </View>
