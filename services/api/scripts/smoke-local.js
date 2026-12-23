@@ -3,12 +3,37 @@
  * Uso: node scripts/smoke-local.js (API en http://localhost:3000)
  *
  * Usa únicamente cuentas demo y temporales. No ejecutar contra producción.
+ * Una API demo remota exige ALLOW_REMOTE_DEMO_SMOKE=true y
+ * DEMO_SMOKE_TARGET con exactamente la misma URL normalizada de API_BASE_URL.
  */
 
-const BASE = process.env.API_BASE_URL || "http://localhost:3000";
+const rawBase = process.env.API_BASE_URL || "http://localhost:3000";
+const BASE = rawBase.replace(/\/+$/, "");
+let target;
+try {
+  target = new URL(BASE);
+} catch {
+  throw new Error("API_BASE_URL debe ser una URL absoluta válida");
+}
 
-if (process.env.NODE_ENV === "production" || process.env.ALLOW_PRODUCTION_SMOKE !== "false" && /(^|\.)melon\./i.test(new URL(BASE).hostname)) {
-  throw new Error("La prueba de humo está restringida a entornos temporales");
+const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const isLoopback = loopbackHosts.has(target.hostname.toLowerCase());
+if (!["http:", "https:"].includes(target.protocol)) {
+  throw new Error("La prueba de humo solo admite URLs HTTP o HTTPS");
+}
+if (process.env.NODE_ENV === "production") {
+  throw new Error("La prueba de humo está prohibida con NODE_ENV=production");
+}
+if (!isLoopback && target.protocol !== "https:") {
+  throw new Error("Una API demo remota debe usar HTTPS");
+}
+if (
+  !isLoopback &&
+  (process.env.ALLOW_REMOTE_DEMO_SMOKE !== "true" || process.env.DEMO_SMOKE_TARGET !== BASE)
+) {
+  throw new Error(
+    "Confirma explícitamente la API demo remota con ALLOW_REMOTE_DEMO_SMOKE=true y DEMO_SMOKE_TARGET igual a API_BASE_URL",
+  );
 }
 
 const DEMO = {
