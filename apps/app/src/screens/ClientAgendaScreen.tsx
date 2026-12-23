@@ -54,13 +54,15 @@ export function ClientAgendaScreen({ currentZone, onOpenPreview }: Props) {
   useEffect(() => {
     setCustomActivities([]);
     if (!userId) return;
+    let active = true;
     AsyncStorage.getItem(activityKey(userId)).then((raw) => {
-      if (!raw) return;
+      if (!active || !raw) return;
       try {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setCustomActivities(parsed as Activity[]);
+        if (active && Array.isArray(parsed)) setCustomActivities(parsed as Activity[]);
       } catch { /* Ignore corrupt local data. */ }
     }).catch(() => undefined);
+    return () => { active = false; };
   }, [userId]);
 
   const syncDeviceCalendar = useCallback(async () => {
@@ -227,7 +229,6 @@ export function ClientAgendaScreen({ currentZone, onOpenPreview }: Props) {
         showsVerticalScrollIndicator
       >
         {filteredSchedule.map((item, index) => {
-          const isCustom = item.source === "custom";
           const isAppointment = item.source === "appointment";
           const tone = item.kind === "manual" ? importanceColors[item.importance || "medium"] : statusColor(item.status);
           const canCancel = isAppointment && ["BOOKED", "CONFIRMED"].includes((item.status || "").toUpperCase());
