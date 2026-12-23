@@ -114,6 +114,8 @@ export function AccountScreen({ onClose, initialSection, onEditBusiness }: Props
       return;
     }
 
+    const normalizedEmail = profileEmail.trim().toLowerCase();
+    const wantsEmailChange = normalizedEmail !== (user?.email ?? "").trim().toLowerCase();
     const wantsPasswordChange = Boolean(currentPassword || newPassword || repeatPassword);
     if (wantsPasswordChange) {
       if (!currentPassword) {
@@ -137,6 +139,10 @@ export function AccountScreen({ onClose, initialSection, onEditBusiness }: Props
         return;
       }
     }
+    if (wantsEmailChange && !currentPassword) {
+      setProfileError("Escribe tu contraseña actual para cambiar el correo.");
+      return;
+    }
 
     setSavingProfile(true);
     setProfileError(null);
@@ -144,8 +150,9 @@ export function AccountScreen({ onClose, initialSection, onEditBusiness }: Props
       await api.users.updateMe(token, {
         name: profileName.trim(),
         phone: profilePhone.trim() || null,
-        email: profileEmail.trim().toLowerCase(),
-        ...(wantsPasswordChange ? { currentPassword, newPassword } : {}),
+        email: normalizedEmail,
+        ...(wantsEmailChange || wantsPasswordChange ? { currentPassword } : {}),
+        ...(wantsPasswordChange ? { newPassword } : {}),
       });
       await refreshUser();
       setCurrentPassword("");
@@ -336,6 +343,7 @@ export function AccountScreen({ onClose, initialSection, onEditBusiness }: Props
                     onChangeText={(value) => { setProfileName(value); setProfileError(null); }}
                     placeholder="Tu nombre"
                     autoComplete="name"
+                    maxLength={120}
                   />
 
                   <Text style={sharedStyles.fieldLabel}>Teléfono</Text>
@@ -346,6 +354,7 @@ export function AccountScreen({ onClose, initialSection, onEditBusiness }: Props
                     placeholder="+506 8888 8888"
                     keyboardType="phone-pad"
                     autoComplete="off"
+                    maxLength={32}
                   />
 
                   <Text style={sharedStyles.fieldLabel}>Correo electrónico</Text>
@@ -357,10 +366,13 @@ export function AccountScreen({ onClose, initialSection, onEditBusiness }: Props
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoComplete="email"
+                    maxLength={254}
                   />
 
-                  <Text style={styles.sectionLabel}>CAMBIAR CONTRASEÑA</Text>
-                  <Text style={styles.reasonHint}>Déjalo vacío si no quieres cambiarla.</Text>
+                  <Text style={styles.sectionLabel}>SEGURIDAD</Text>
+                  <Text style={styles.reasonHint}>
+                    La contraseña actual se exige para cambiar el correo o la contraseña.
+                  </Text>
 
                   <Text style={sharedStyles.fieldLabel}>Contraseña actual</Text>
                   <View style={styles.profilePasswordRow}>
@@ -373,6 +385,7 @@ export function AccountScreen({ onClose, initialSection, onEditBusiness }: Props
                       autoCapitalize="none"
                       autoComplete="off"
                       textContentType="none"
+                      maxLength={128}
                     />
                     <Pressable
                       style={styles.eyeBtn}
@@ -395,10 +408,11 @@ export function AccountScreen({ onClose, initialSection, onEditBusiness }: Props
                       value={newPassword}
                       onChangeText={setNewPassword}
                       secureTextEntry={!showNewPassword}
-                      placeholder="Mínimo 8 caracteres"
+                      placeholder="Déjala vacía para conservar la actual"
                       autoCapitalize="none"
                       autoComplete="new-password"
                       textContentType="none"
+                      maxLength={128}
                     />
                     <Pressable
                       style={styles.eyeBtn}
@@ -424,6 +438,7 @@ export function AccountScreen({ onClose, initialSection, onEditBusiness }: Props
                     autoCapitalize="none"
                     autoComplete="new-password"
                     textContentType="none"
+                    maxLength={128}
                   />
                   <Text style={sharedStyles.hint}>
                     Mínimo 8 caracteres, una mayúscula y un símbolo.
@@ -557,6 +572,7 @@ export function AccountScreen({ onClose, initialSection, onEditBusiness }: Props
                   autoCapitalize="none"
                   autoComplete="off"
                   textContentType="none"
+                  maxLength={128}
                 />
                 <Pressable style={styles.eyeBtn} onPress={() => setShowPassword((v) => !v)} hitSlop={8}>
                   <Ionicons name={showPassword ? "eye-off" : "eye"} size={20} color={palette.muted} />
