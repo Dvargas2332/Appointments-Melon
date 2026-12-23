@@ -208,6 +208,7 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
             onChangeText={setName}
             autoCapitalize="words"
             autoComplete="name"
+            maxLength={120}
           />
 
           {kind === "business" && (
@@ -219,6 +220,7 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
                 onChangeText={setBusinessName}
                 placeholder="Ej. Barbería Central"
                 autoComplete="organization"
+                maxLength={120}
               />
             </>
           )}
@@ -232,6 +234,7 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
             keyboardType="email-address"
             placeholder="ana@correo.com"
             autoComplete="email"
+            maxLength={254}
           />
 
           <Text style={sharedStyles.fieldLabel}>Contraseña</Text>
@@ -244,6 +247,7 @@ export function RegisterSheet({ onClose, onSuccess, socialProviders, onSocialLog
               autoCapitalize="none"
               autoComplete="new-password"
               textContentType="none"
+              maxLength={128}
             />
             <Pressable
               style={styles.eyeBtn}
@@ -337,13 +341,13 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     backgroundColor: palette.border,
-    alignSelf: "center",
     marginTop: 10,
+    marginBottom: 4,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    justifyContent: "space-between",
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: palette.border,
@@ -365,8 +369,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingVertical: 12,
     paddingHorizontal: 12,
+    paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: palette.border,
