@@ -41,6 +41,7 @@ model UserBusiness {
   notifyEmail Boolean @default(true)
   notifySms  Boolean  @default(false)
   termsAcceptedAt DateTime?
+  tokenVersion Int @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -64,6 +65,7 @@ model UserClient {
   notifyEmail Boolean @default(true)
   notifySms  Boolean  @default(false)
   termsAcceptedAt DateTime?
+  tokenVersion Int @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -71,6 +73,21 @@ model UserClient {
   activities Activity[]
 
   @@map("user_clients")
+}
+
+model AuthSession {
+  id        String   @id
+  userId    String
+  kind      String
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, kind])
+  @@index([expiresAt])
+  @@map("auth_sessions")
 }
 
 model Business {
@@ -134,9 +151,9 @@ model Service {
 model AvailabilityRule {
   id         String   @id @default(cuid())
   businessId String
-  dayOfWeek  Int      // 0-6
-  startTime  String   // "09:00"
-  endTime    String   // "18:00"
+  dayOfWeek  Int
+  startTime  String
+  endTime    String
 
   business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
@@ -146,7 +163,7 @@ model AvailabilityRule {
 model AvailabilityException {
   id         String   @id @default(cuid())
   businessId String
-  date       DateTime // date at 00:00:00Z
+  date       DateTime
   isClosed   Boolean  @default(true)
   startTime  String?
   endTime    String?
@@ -205,7 +222,7 @@ model Activity {
   userId    String
   title     String
   note      String?
-  kind      String   // manual o cita (compat)
+  kind      String
   importance String  @default("medium")
   startAt   DateTime
   createdAt DateTime @default(now())
@@ -215,13 +232,11 @@ model Activity {
   @@index([userId, startAt])
 }
 
-/// Motivo que deja la persona al eliminar su cuenta.
-/// No tiene relación con el usuario porque debe sobrevivir al borrado.
 model DeletionFeedback {
   id        String   @id @default(cuid())
   userId    String?
   email     String
-  kind      String   // client | business
+  kind      String
   reason    String
   comment   String?
   createdAt DateTime @default(now())
@@ -231,7 +246,7 @@ model DeletionFeedback {
 }
 
 model Notification {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
   kind      String
   type      String
@@ -239,9 +254,7 @@ model Notification {
   body      String
   relatedId String?
   readAt    DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   @@index([userId, createdAt])
 }
-
-
