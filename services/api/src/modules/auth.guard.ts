@@ -6,15 +6,15 @@ import { AuthPayload } from "../types/auth-user";
 export class AuthGuard implements CanActivate {
   constructor(private readonly auth: AuthService) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest();
     const authHeader: string | undefined = req.headers.authorization || req.headers.Authorization;
     if (!authHeader || typeof authHeader !== "string" || !authHeader.startsWith("Bearer ")) {
       throw new UnauthorizedException("Falta token Bearer");
     }
-    const token = authHeader.replace("Bearer ", "").trim();
-    const payload = this.auth.verify(token);
-    (req as any).user = payload;
+    const token = authHeader.slice(7).trim();
+    if (!token || token.length > 4096) throw new UnauthorizedException("Token invalido");
+    (req as { user?: AuthPayload }).user = await this.auth.validateAccessToken(token);
     return true;
   }
 }

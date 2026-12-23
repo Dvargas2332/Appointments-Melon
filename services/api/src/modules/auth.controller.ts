@@ -1,40 +1,39 @@
-import { Body, Controller, Post, BadRequestException } from "@nestjs/common";
+import { Body, Controller, Post, BadRequestException, Req, UseGuards } from "@nestjs/common";
 import { z, ZodError } from "zod";
 import { AuthService } from "../services/auth.service";
+import { AuthGuard, RequestWithUser } from "./auth.guard";
+
+const emailSchema = z.string().trim().toLowerCase().email().max(254);
+const passwordSchema = z.string().min(4).max(128);
+const tokenSchema = z.string().min(1).max(4096);
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(4),
-  // Optional to support "auto-detect kind" on login.
+  email: emailSchema,
+  password: passwordSchema,
   kind: z.enum(["client", "business"]).optional(),
-});
+}).strict();
 
 const oauthExchangeSchema = z.object({
-  accessToken: z.string().min(1).optional(),
-  idToken: z.string().min(1).optional(),
+  accessToken: tokenSchema.optional(),
+  idToken: tokenSchema.optional(),
   provider: z.enum(["kazehana", "google", "apple", "line", "x", "facebook"]).optional(),
   kind: z.enum(["client", "business"]).optional(),
-  email: z.string().email().optional(),
-  name: z.string().min(1).optional(),
+  email: emailSchema.optional(),
+  name: z.string().trim().min(1).max(120).optional(),
   acceptedTerms: z.boolean().optional(),
-});
+}).strict();
 
 const oauthCodeSchema = z.object({
   provider: z.enum(["google", "apple", "x", "facebook"]),
-  code: z.string().min(1),
-  redirectUri: z.string().url(),
-  codeVerifier: z.string().min(1).optional(),
+  code: z.string().min(1).max(4096),
+  redirectUri: z.string().url().max(2048),
+  codeVerifier: z.string().min(43).max(128).optional(),
   kind: z.enum(["client", "business"]).optional(),
   acceptedTerms: z.boolean().optional(),
-});
+}).strict();
 
-const forgotPasswordSchema = z.object({
-  email: z.string().email(),
-});
-
-const refreshSchema = z.object({
-  refreshToken: z.string().min(1),
-});
+const forgotPasswordSchema = z.object({ email: emailSchema }).strict();
+const refreshSchema = z.object({ refreshToken: tokenSchema }).strict();
 
 @Controller("auth")
 export class AuthController {
@@ -43,12 +42,9 @@ export class AuthController {
   @Post("login")
   login(@Body() body: unknown) {
     try {
-      const input = loginSchema.parse(body);
-      return this.auth.login(input);
+      return this.auth.login(loginSchema.parse(body));
     } catch (err) {
-      if (err instanceof ZodError) {
-        throw new BadRequestException(err.issues);
-      }
+      if (err instanceof ZodError) throw new BadRequestException(err.issues);
       throw err;
     }
   }
@@ -56,12 +52,9 @@ export class AuthController {
   @Post("oauth/exchange")
   exchange(@Body() body: unknown) {
     try {
-      const input = oauthExchangeSchema.parse(body);
-      return this.auth.exchangeOAuth(input);
+      return this.auth.exchangeOAuth(oauthExchangeSchema.parse(body));
     } catch (err) {
-      if (err instanceof ZodError) {
-        throw new BadRequestException(err.issues);
-      }
+      if (err instanceof ZodError) throw new BadRequestException(err.issues);
       throw err;
     }
   }
@@ -69,12 +62,9 @@ export class AuthController {
   @Post("oauth/code")
   exchangeCode(@Body() body: unknown) {
     try {
-      const input = oauthCodeSchema.parse(body);
-      return this.auth.exchangeOAuthCode(input);
+      return this.auth.exchangeOAuthCode(oauthCodeSchema.parse(body));
     } catch (err) {
-      if (err instanceof ZodError) {
-        throw new BadRequestException(err.issues);
-      }
+      if (err instanceof ZodError) throw new BadRequestException(err.issues);
       throw err;
     }
   }
@@ -90,15 +80,20 @@ export class AuthController {
     }
   }
 
+  @UseGuards(AuthGuard)
+  @Post("logout")
+  async logout(@Req() req: RequestWithUser) {
+    await this.auth.logout(req.user);
+    return { ok: true };
+  }
+
   @Post("forgot-password")
   forgotPassword(@Body() body: unknown) {
     try {
       const input = forgotPasswordSchema.parse(body);
       return this.auth.forgotPassword(input.email);
     } catch (err) {
-      if (err instanceof ZodError) {
-        throw new BadRequestException(err.issues);
-      }
+      if (err instanceof ZodError) throw new BadRequestException(err.issues);
       throw err;
     }
   }
