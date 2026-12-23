@@ -6,23 +6,12 @@ import { AuthService } from "./auth.service";
 import { PrismaService } from "./prisma.service";
 
 const PUBLIC_CLIENT_SELECT = {
-  id: true,
-  name: true,
-  email: true,
-  phone: true,
-  status: true,
-  avatarUrl: true,
-  visibility: true,
-  notifyApp: true,
-  notifyEmail: true,
-  notifySms: true,
-  createdAt: true,
-  updatedAt: true,
+  id: true, name: true, email: true, phone: true, status: true, avatarUrl: true,
+  visibility: true, notifyApp: true, notifyEmail: true, notifySms: true,
+  createdAt: true, updatedAt: true,
 } satisfies Prisma.UserClientSelect;
-
 const PUBLIC_BUSINESS_USER_SELECT = {
-  ...PUBLIC_CLIENT_SELECT,
-  role: true,
+  ...PUBLIC_CLIENT_SELECT, role: true,
 } satisfies Prisma.UserBusinessSelect;
 
 export type SecureProfileUpdate = {
@@ -42,27 +31,22 @@ export type SecureProfileUpdate = {
 @Injectable()
 export class AccountSecurityService {
   private readonly logger = new Logger(AccountSecurityService.name);
-
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly auth: AuthService,
-  ) {}
+  constructor(private readonly prisma: PrismaService, private readonly auth: AuthService) {}
 
   async updateProfile(actor: AuthPayload, input: SecureProfileUpdate) {
     const email = input.email?.trim().toLowerCase();
-    const sensitive = Boolean(email || input.newPassword);
     const existing = actor.kind === "client"
       ? await this.prisma.userClient.findUnique({ where: { id: actor.id } })
       : await this.prisma.userBusiness.findUnique({ where: { id: actor.id } });
     if (!existing) throw new NotFoundException("Usuario no encontrado");
-
+    const emailChanged = Boolean(email && email !== existing.email.toLowerCase());
+    const sensitive = emailChanged || Boolean(input.newPassword);
     if (sensitive) {
       if (!input.currentPassword) throw new BadRequestException("Contraseña actual requerida");
       if (!(await compare(input.currentPassword, existing.password))) {
         throw new BadRequestException("Contraseña actual incorrecta");
       }
     }
-
     const common = {
       name: input.name === null ? null : input.name ?? undefined,
       phone: input.phone === null ? null : input.phone ?? undefined,
@@ -75,19 +59,10 @@ export class AccountSecurityService {
       email: email ?? undefined,
       password: input.newPassword ? await hash(input.newPassword, 12) : undefined,
     };
-
     try {
       const updated = actor.kind === "client"
-        ? await this.prisma.userClient.update({
-            where: { id: actor.id },
-            data: common,
-            select: PUBLIC_CLIENT_SELECT,
-          })
-        : await this.prisma.userBusiness.update({
-            where: { id: actor.id },
-            data: common,
-            select: PUBLIC_BUSINESS_USER_SELECT,
-          });
+        ? await this.prisma.userClient.update({ where: { id: actor.id }, data: common, select: PUBLIC_CLIENT_SELECT })
+        : await this.prisma.userBusiness.update({ where: { id: actor.id }, data: common, select: PUBLIC_BUSINESS_USER_SELECT });
       if (sensitive) await this.auth.revokeOtherSessions(actor);
       return { ...updated, kind: actor.kind };
     } catch (error) {
@@ -98,45 +73,30 @@ export class AccountSecurityService {
     }
   }
 
-  async deleteAccount(
-    actor: AuthPayload,
-    password: string,
-    feedback: { reason: string; comment?: string },
-  ) {
+  async deleteAccount(actor: AuthPayload, password: string, feedback: { reason: string; comment?: string }) {
     const user = actor.kind === "client"
       ? await this.prisma.userClient.findUnique({ where: { id: actor.id } })
       : await this.prisma.userBusiness.findUnique({ where: { id: actor.id } });
     if (!user) throw new NotFoundException("Usuario no encontrado");
     if (!(await compare(password, user.password))) throw new BadRequestException("Contraseña incorrecta");
-
     const appointments = actor.kind === "client"
-      ? await this.prisma.appointment.findMany({
-          where: { customerId: actor.id },
-          select: { id: true },
-        })
-      : await this.prisma.appointment.findMany({
-          where: { business: { ownerId: actor.id } },
-          select: { id: true },
-        });
+      ? await this.prisma.appointment.findMany({ where: { customerId: actor.id }, select: { id: true } })
+      : await this.prisma.appointment.findMany({ where: { business: { ownerId: actor.id } }, select: { id: true } });
     const relatedIds = appointments.map((item) => item.id);
+    const notificationWhere: Prisma.NotificationWhereInput = {
+      OR: [
+        { userId: actor.id, kind: actor.kind },
+        ...(relatedIds.length ? [{ relatedId: { in: relatedIds } }] : []),
+      ],
+    };
     const operations: Prisma.PrismaPromise<unknown>[] = [
       this.prisma.deletionFeedback.create({
         data: {
-          userId: null,
-          email: null,
-          kind: actor.kind,
-          reason: feedback.reason,
-          comment: feedback.comment?.trim() || null,
+          userId: null, email: null, kind: actor.kind,
+          reason: feedback.reason, comment: feedback.comment?.trim() || null,
         },
       }),
-      this.prisma.notification.deleteMany({
-        where: {
-          OR: [
-            { userId: actor.id, kind: actor.kind },
-            ...(relatedIds.length ? [{ relatedId: { in: relatedIds } }] : []),
-          ],
-        },
-      }),
+      this.prisma.notification.deleteMany({ where: notificationWhere }),
       this.prisma.authSession.deleteMany({ where: { userId: actor.id, kind: actor.kind } }),
     ];
     if (actor.kind === "client") {
