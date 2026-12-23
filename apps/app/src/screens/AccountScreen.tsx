@@ -116,7 +116,7 @@ export function AccountScreen({ onClose, initialSection, onEditBusiness }: Props
 
     const normalizedEmail = profileEmail.trim().toLowerCase();
     const wantsEmailChange = normalizedEmail !== (user?.email ?? "").trim().toLowerCase();
-    const wantsPasswordChange = Boolean(currentPassword || newPassword || repeatPassword);
+    const wantsPasswordChange = Boolean(newPassword || repeatPassword);
     if (wantsPasswordChange) {
       if (!currentPassword) {
         setProfileError("Escribe tu contraseña actual para cambiarla.");
