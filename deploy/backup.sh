@@ -28,8 +28,10 @@ target="$BACKUP_DIR/melon-$stamp.pgdump.enc"
 temporary="$target.tmp"
 trap 'rm -f "$temporary"' EXIT
 
+# Las credenciales se resuelven dentro del contenedor, donde Compose ya las
+# inyecta. Así el respaldo no depende de variables exportadas en el shell.
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T db \
-  pg_dump -U "${POSTGRES_USER:-melon}" -d "${POSTGRES_DB:-melon_db}" --format=custom --no-owner --no-privileges \
+  sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner --no-privileges' \
   | openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 -pass env:BACKUP_ENCRYPTION_KEY -out "$temporary"
 mv "$temporary" "$target"
 chmod 600 "$target"
