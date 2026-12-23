@@ -8,7 +8,15 @@ import { decodeJwtPayload } from "../utils";
 
 const STORAGE_TOKEN = "melon_access_v2";
 const STORAGE_REFRESH = "melon_refresh_v2";
-const LEGACY_KEYS = ["melon_token_v1", "melon_refresh_v1", "melon_terms_accepted_v1"];
+const LEGACY_KEYS = [
+  "melon_token_v1",
+  "melon_refresh_v1",
+  "melon_terms_accepted_v1",
+  "melon_profile_v1",
+  "melon_activities_v1",
+  "melon_notifications_v1",
+  "melon_calendar_links_v1",
+];
 const secureOptions: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 };
@@ -69,16 +77,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const persistTokens = useCallback(async (accessToken: string, refreshToken?: string, remember = true) => {
-    rememberRef.current = remember;
-    setCurrentToken(accessToken);
-    refreshTokenRef.current = refreshToken ?? null;
-    if (!remember) {
-      await Promise.all([deleteSecure(STORAGE_TOKEN), deleteSecure(STORAGE_REFRESH)]);
-      return;
+    try {
+      if (remember) {
+        await writeSecure(STORAGE_TOKEN, accessToken);
+        if (refreshToken) await writeSecure(STORAGE_REFRESH, refreshToken);
+        else await deleteSecure(STORAGE_REFRESH);
+      } else {
+        await Promise.all([deleteSecure(STORAGE_TOKEN), deleteSecure(STORAGE_REFRESH)]);
+      }
+    } catch (error) {
+      await Promise.allSettled([deleteSecure(STORAGE_TOKEN), deleteSecure(STORAGE_REFRESH)]);
+      throw error;
     }
-    await writeSecure(STORAGE_TOKEN, accessToken);
-    if (refreshToken) await writeSecure(STORAGE_REFRESH, refreshToken);
-    else await deleteSecure(STORAGE_REFRESH);
+    rememberRef.current = remember;
+    refreshTokenRef.current = refreshToken ?? null;
+    setCurrentToken(accessToken);
   }, [setCurrentToken]);
 
   const hydrateUser = useCallback(async (accessToken: string) => {
@@ -98,8 +111,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const userId = userRef.current?.id;
     const keys = [
       ...LEGACY_KEYS,
-      "melon_activities_v1",
-      "melon_calendar_links_v1",
       ...(userId ? [`melon_activities_v2_${userId}`, `melon_calendar_links_v2_${userId}`] : []),
     ];
     clearRefreshTimer();
@@ -116,18 +127,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     const accessToken = tokenRef.current;
-    await clearLocalData();
-    if (accessToken) {
-      try { await api.auth.logout(accessToken); } catch { /* Local logout remains effective offline. */ }
+    try {
+      await clearLocalData();
+    } finally {
+      if (accessToken) {
+        try { await api.auth.logout(accessToken); } catch { /* Local logout remains effective offline. */ }
+      }
     }
   }, [clearLocalData]);
 
   const refreshSession = useCallback(async (): Promise<boolean> => {
     if (refreshPromiseRef.current) return refreshPromiseRef.current;
     const operation = (async () => {
-      const refreshToken = refreshTokenRef.current || await readSecure(STORAGE_REFRESH);
-      if (!refreshToken) return false;
       try {
+        const refreshToken = refreshTokenRef.current || await readSecure(STORAGE_REFRESH);
+        if (!refreshToken) return false;
         const result = await api.auth.refresh(refreshToken);
         await persistTokens(result.token, result.refreshToken, rememberRef.current);
         await hydrateUser(result.token);
@@ -138,9 +152,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     })();
     refreshPromiseRef.current = operation;
-    const result = await operation;
-    refreshPromiseRef.current = null;
-    return result;
+    try {
+      return await operation;
+    } finally {
+      if (refreshPromiseRef.current === operation) refreshPromiseRef.current = null;
+    }
   }, [clearLocalData, hydrateUser, persistTokens]);
 
   useEffect(() => {
@@ -154,9 +170,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [clearRefreshTimer, refreshSession, token]);
 
   const loginWithTokens = useCallback(async (accessToken: string, refreshToken?: string, remember = true) => {
-    await persistTokens(accessToken, refreshToken, remember);
-    await hydrateUser(accessToken);
-  }, [hydrateUser, persistTokens]);
+    try {
+      await persistTokens(accessToken, refreshToken, remember);
+      await hydrateUser(accessToken);
+    } catch (error) {
+      try { await clearLocalData(); } catch { /* Preserve the authentication error. */ }
+      throw error;
+    }
+  }, [clearLocalData, hydrateUser, persistTokens]);
 
   const login = useCallback(async (email: string, password: string, kind?: UserKind, remember = true) => {
     const result = await api.auth.login(email.trim().toLowerCase(), password, kind);
