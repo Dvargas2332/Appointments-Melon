@@ -8,143 +8,117 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum UserRole {
-  BUSINESS_OWNER
-  STAFF
-}
-
-enum AppointmentStatus {
-  BOOKED
-  CONFIRMED
-  CANCELLED
-  COMPLETED
-}
-
-enum SubscriptionStatus {
-  ACTIVE
-  EXPIRED
-  CANCELLED
-  PENDING
-}
+enum UserRole { BUSINESS_OWNER STAFF }
+enum AppointmentStatus { BOOKED CONFIRMED CANCELLED COMPLETED }
+enum SubscriptionStatus { ACTIVE EXPIRED CANCELLED PENDING }
 
 model UserBusiness {
-  id        String   @id @default(cuid())
-  role      UserRole @default(STAFF)
-  name      String?
-  email     String   @unique
-  password  String
-  phone     String?  @unique
-  status    String?  @default("Activo")
-  avatarUrl String?
-  visibility Boolean  @default(true)
-  notifyApp  Boolean  @default(true)
-  notifyEmail Boolean @default(true)
-  notifySms  Boolean  @default(false)
+  id              String    @id @default(cuid())
+  role            UserRole  @default(STAFF)
+  name            String?
+  email           String    @unique
+  password        String
+  phone           String?   @unique
+  status          String?   @default("Activo")
+  avatarUrl       String?
+  visibility      Boolean   @default(true)
+  notifyApp       Boolean   @default(true)
+  notifyEmail     Boolean   @default(true)
+  notifySms       Boolean   @default(false)
   termsAcceptedAt DateTime?
-  tokenVersion Int @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
+  tokenVersion    Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
   businessesOwned Business[] @relation("BusinessOwner")
   staffMembership StaffMembership[]
   subscription    Subscription?
-
   @@map("user_businesses")
 }
 
 model UserClient {
-  id        String   @id @default(cuid())
-  name      String?
-  email     String   @unique
-  password  String
-  phone     String?  @unique
-  status    String?  @default("Disponible")
-  avatarUrl String?
-  visibility Boolean  @default(true)
-  notifyApp  Boolean  @default(true)
-  notifyEmail Boolean @default(true)
-  notifySms  Boolean  @default(false)
+  id              String   @id @default(cuid())
+  name            String?
+  email           String   @unique
+  password        String
+  phone           String?  @unique
+  status          String?  @default("Disponible")
+  avatarUrl       String?
+  visibility      Boolean  @default(true)
+  notifyApp       Boolean  @default(true)
+  notifyEmail     Boolean  @default(true)
+  notifySms       Boolean  @default(false)
   termsAcceptedAt DateTime?
-  tokenVersion Int @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  appointments Appointment[]
-  activities Activity[]
-
+  tokenVersion    Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  appointments    Appointment[]
+  activities      Activity[]
   @@map("user_clients")
 }
 
 model AuthSession {
-  id        String   @id
+  id        String    @id
   userId    String
   kind      String
-  tokenHash String   @unique
+  tokenHash String    @unique
   expiresAt DateTime
   revokedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   @@index([userId, kind])
   @@index([expiresAt])
   @@map("auth_sessions")
 }
 
 model Business {
-  id        String   @id @default(cuid())
-  ownerId   String
-  name      String
-  category  String
-  phone     String?
-  address   String?
-  country   String?
-  region    String?
-  logoUrl   String?
-  currency  String   @default("JPY")
-  timezone  String   @default("Asia/Tokyo")
-  status    String   @default("ACTIVE")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  owner     UserBusiness @relation("BusinessOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  services  Service[]
-  staff     StaffMembership[]
-  rules     AvailabilityRule[]
-  exceptions AvailabilityException[]
+  id           String   @id @default(cuid())
+  ownerId      String
+  name         String
+  category     String
+  phone        String?
+  address      String?
+  country      String?
+  region       String?
+  logoUrl      String?
+  currency     String   @default("JPY")
+  timezone     String   @default("Asia/Tokyo")
+  status       String   @default("ACTIVE")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  owner        UserBusiness @relation("BusinessOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  services     Service[]
+  staff        StaffMembership[]
+  rules        AvailabilityRule[]
+  exceptions   AvailabilityException[]
   appointments Appointment[]
-
   @@index([ownerId])
 }
 
 model StaffMembership {
-  id         String   @id @default(cuid())
-  businessId String
-  userId     String
+  id          String   @id @default(cuid())
+  businessId  String
+  userId      String
   displayName String?
-  isActive   Boolean  @default(true)
-  createdAt  DateTime @default(now())
-
-  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  user       UserBusiness @relation(fields: [userId], references: [id], onDelete: Cascade)
-
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user        UserBusiness @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([businessId, userId])
   @@index([businessId])
   @@index([userId])
 }
 
 model Service {
-  id         String   @id @default(cuid())
-  businessId String
-  name       String
-  durationMin Int
-  price      Int
-  isActive   Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  id           String   @id @default(cuid())
+  businessId   String
+  name         String
+  durationMin  Int
+  price        Int
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   appointments Appointment[]
-
   @@index([businessId])
 }
 
@@ -154,9 +128,7 @@ model AvailabilityRule {
   dayOfWeek  Int
   startTime  String
   endTime    String
-
   business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
-
   @@index([businessId, dayOfWeek])
 }
 
@@ -167,80 +139,68 @@ model AvailabilityException {
   isClosed   Boolean  @default(true)
   startTime  String?
   endTime    String?
-
   business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
-
   @@index([businessId, date])
 }
 
 model Appointment {
-  id         String   @id @default(cuid())
-  businessId String
-  customerId String
-  staffId    String?
-  serviceId  String
-  status     AppointmentStatus @default(BOOKED)
-
-  startAt    DateTime
-  endAt      DateTime
-
+  id           String   @id @default(cuid())
+  businessId   String
+  customerId   String
+  staffId      String?
+  serviceId    String
+  status       AppointmentStatus @default(BOOKED)
+  startAt      DateTime
+  endAt        DateTime
   customerNote String?
   businessNote String?
-
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  customer   UserClient @relation(fields: [customerId], references: [id])
-  service    Service  @relation(fields: [serviceId], references: [id])
-
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer     UserClient @relation(fields: [customerId], references: [id])
+  service      Service @relation(fields: [serviceId], references: [id])
   @@index([businessId, startAt])
   @@index([customerId, startAt])
 }
 
 model Subscription {
-  id              String             @id @default(cuid())
-  userId          String             @unique
-  plan            String             @default("monthly")
-  status          SubscriptionStatus @default(PENDING)
-  purchaseToken   String?
-  orderId         String?
-  productId       String?
-  expiresAt       DateTime?
-  acknowledgedAt  DateTime?
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
-
-  user            UserBusiness       @relation(fields: [userId], references: [id], onDelete: Cascade)
-
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  plan           String   @default("monthly")
+  status         SubscriptionStatus @default(PENDING)
+  purchaseToken  String?
+  orderId        String?
+  productId      String?
+  expiresAt      DateTime?
+  acknowledgedAt DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  user           UserBusiness @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId])
   @@index([status])
 }
 
 model Activity {
-  id        String   @id @default(cuid())
-  userId    String
-  title     String
-  note      String?
-  kind      String
-  importance String  @default("medium")
-  startAt   DateTime
-  createdAt DateTime @default(now())
-
-  user      UserClient @relation(fields: [userId], references: [id])
-
+  id         String   @id @default(cuid())
+  userId     String
+  title      String
+  note       String?
+  kind       String
+  importance String   @default("medium")
+  startAt    DateTime
+  createdAt  DateTime @default(now())
+  user       UserClient @relation(fields: [userId], references: [id])
   @@index([userId, startAt])
 }
 
 model DeletionFeedback {
   id        String   @id @default(cuid())
   userId    String?
-  email     String
+  email     String?
   kind      String
   reason    String
   comment   String?
   createdAt DateTime @default(now())
-
   @@index([createdAt])
   @@index([reason])
 }
@@ -255,6 +215,5 @@ model Notification {
   relatedId String?
   readAt    DateTime?
   createdAt DateTime  @default(now())
-
   @@index([userId, createdAt])
 }
