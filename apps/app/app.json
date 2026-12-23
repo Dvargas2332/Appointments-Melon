@@ -12,14 +12,13 @@
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
-    "assetBundlePatterns": [
-      "**/*"
-    ],
+    "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.melon.app",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCalendarsUsageDescription": "Melon usa tu calendario únicamente para guardar, actualizar o eliminar las citas que crea Melon cuando pulsas Sincronizar."
       }
     },
     "android": {
@@ -32,7 +31,16 @@
       },
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
     "plugins": [
@@ -45,16 +53,17 @@
       "expo-web-browser",
       "expo-font",
       "expo-localization",
+      "expo-secure-store",
       [
         "expo-calendar",
         {
-          "calendarPermission": "Melon usa tu calendario para guardar tus citas y mantenerlas actualizadas."
+          "calendarPermission": "Melon usa tu calendario únicamente para guardar, actualizar o eliminar las citas que crea Melon cuando pulsas Sincronizar. No importa tus otros eventos."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Melon usa tus fotos para el logo de tu negocio."
+          "photosPermission": "Melon usa tus fotos para el logo de tu negocio o tu foto de perfil."
         }
       ]
     ],
