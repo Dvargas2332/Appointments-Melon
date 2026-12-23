@@ -8,9 +8,24 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum UserRole { BUSINESS_OWNER STAFF }
-enum AppointmentStatus { BOOKED CONFIRMED CANCELLED COMPLETED }
-enum SubscriptionStatus { ACTIVE EXPIRED CANCELLED PENDING }
+enum UserRole {
+  BUSINESS_OWNER
+  STAFF
+}
+
+enum AppointmentStatus {
+  BOOKED
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  PENDING
+}
 
 model UserBusiness {
   id              String    @id @default(cuid())
