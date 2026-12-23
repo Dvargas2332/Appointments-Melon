@@ -1,12 +1,15 @@
 /**
- * Prueba de humo contra una API local.
- * Uso:  node scripts/smoke-local.js   (con la API en http://localhost:3000)
+ * Prueba de humo contra una API local aislada.
+ * Uso: node scripts/smoke-local.js (API en http://localhost:3000)
  *
- * Crea un negocio de demostración, un servicio, horario semanal y una reserva,
- * y verifica los caminos críticos. Se puede correr varias veces.
+ * Usa únicamente cuentas demo y temporales. No ejecutar contra producción.
  */
 
 const BASE = process.env.API_BASE_URL || "http://localhost:3000";
+
+if (process.env.NODE_ENV === "production" || process.env.ALLOW_PRODUCTION_SMOKE !== "false" && /(^|\.)melon\./i.test(new URL(BASE).hostname)) {
+  throw new Error("La prueba de humo está restringida a entornos temporales");
+}
 
 const DEMO = {
   businessEmail: "demo.negocio@melon.test",
@@ -44,7 +47,7 @@ async function call(path, { method = "GET", token, body } = {}) {
 
 async function ensureAccount(kind, email, name) {
   const path = kind === "business" ? "/users/business" : "/users/client";
-  const body = { name, email, password: DEMO.password };
+  const body = { name, email, password: DEMO.password, acceptedTerms: true };
   if (kind === "business") body.role = "BUSINESS_OWNER";
 
   const created = await call(path, { method: "POST", body });
@@ -60,23 +63,73 @@ async function ensureAccount(kind, email, name) {
     method: "POST",
     body: { email, password: DEMO.password, kind },
   });
-  check(`login ${kind}`, login.status === 201 && !!login.data?.token, JSON.stringify(login.data));
-  return login.data?.token;
+  const valid = login.status === 201 && !!login.data?.token && !!login.data?.refreshToken;
+  check(`login ${kind} devuelve access y refresh`, valid, JSON.stringify(login.data));
+  return valid ? login.data : null;
 }
 
 function tomorrowIso() {
   return new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+async function checkSessionSecurity() {
+  const stamp = Date.now();
+  const rotation = await ensureAccount("client", `auth.rotation.${stamp}@melon.test`, "Prueba Rotación");
+  if (rotation) {
+    const rotated = await call("/auth/refresh", {
+      method: "POST",
+      body: { refreshToken: rotation.refreshToken },
+    });
+    check(
+      "refresh rota access y refresh",
+      rotated.status === 201 &&
+        !!rotated.data?.token &&
+        !!rotated.data?.refreshToken &&
+        rotated.data.refreshToken !== rotation.refreshToken,
+      JSON.stringify(rotated.data),
+    );
+
+    const reused = await call("/auth/refresh", {
+      method: "POST",
+      body: { refreshToken: rotation.refreshToken },
+    });
+    check("reutilizar el refresh anterior es rechazado", reused.status === 401, `status=${reused.status}`);
+
+    const afterReuse = await call("/users/me", { token: rotated.data?.token });
+    check("la reutilización revoca el access rotado", afterReuse.status === 401, `status=${afterReuse.status}`);
+  }
+
+  const logoutSession = await ensureAccount("client", `auth.logout.${stamp}@melon.test`, "Prueba Logout");
+  if (logoutSession) {
+    const logout = await call("/auth/logout", { method: "POST", token: logoutSession.token });
+    check("logout revoca la sesión actual", logout.status === 201 && logout.data?.ok === true, JSON.stringify(logout.data));
+
+    const afterLogout = await call("/users/me", { token: logoutSession.token });
+    check("el access deja de funcionar después del logout", afterLogout.status === 401, `status=${afterLogout.status}`);
+
+    const refreshAfterLogout = await call("/auth/refresh", {
+      method: "POST",
+      body: { refreshToken: logoutSession.refreshToken },
+    });
+    check(
+      "el refresh deja de funcionar después del logout",
+      refreshAfterLogout.status === 401,
+      `status=${refreshAfterLogout.status}`,
+    );
+  }
+}
+
 async function main() {
   console.log(`\nPrueba de humo contra ${BASE}\n`);
 
-  const businessToken = await ensureAccount("business", DEMO.businessEmail, "Demo Negocio");
-  const clientToken = await ensureAccount("client", DEMO.clientEmail, "Demo Cliente");
-  if (!businessToken || !clientToken) {
+  const businessSession = await ensureAccount("business", DEMO.businessEmail, "Demo Negocio");
+  const clientSession = await ensureAccount("client", DEMO.clientEmail, "Demo Cliente");
+  if (!businessSession || !clientSession) {
     console.log("\nNo se pudo iniciar sesión; se corta la prueba.");
     process.exit(1);
   }
+  const businessToken = businessSession.token;
+  const clientToken = clientSession.token;
 
   const me = await call("/users/me", { token: clientToken });
   check("GET /users/me devuelve kind", me.data?.kind === "client", JSON.stringify(me.data));
@@ -92,8 +145,10 @@ async function main() {
   });
   check("forgot-password no revela si el correo existe", forgot.data && !("userExists" in forgot.data));
 
-  // ── Negocio ────────────────────────────────────────────────────────────────
-  let mine = await call("/businesses/mine", { token: businessToken });
+  await checkSessionSecurity();
+
+  // Negocio
+  const mine = await call("/businesses/mine", { token: businessToken });
   let business = Array.isArray(mine.data) ? mine.data[0] : null;
 
   if (!business) {
@@ -117,11 +172,10 @@ async function main() {
     console.log("\nSin negocio no se puede seguir.");
     process.exit(1);
   }
-
   const businessId = business.id;
 
-  // ── Servicio ───────────────────────────────────────────────────────────────
-  let services = await call(`/businesses/${businessId}/services?all=1`, { token: businessToken });
+  // Servicio
+  const services = await call(`/businesses/${businessId}/services?all=1`, { token: businessToken });
   let service = Array.isArray(services.data) ? services.data.find((item) => item.isActive) : null;
 
   if (!service) {
@@ -134,6 +188,10 @@ async function main() {
     service = created.data;
   } else {
     check("reutilizar servicio existente", true);
+  }
+  if (!service?.id) {
+    console.log("\nSin servicio no se puede seguir.");
+    process.exit(1);
   }
 
   const updatedService = await call(`/businesses/${businessId}/services/${service.id}`, {
@@ -149,7 +207,7 @@ async function main() {
     JSON.stringify(business.currency),
   );
 
-  // ── Horario semanal ────────────────────────────────────────────────────────
+  // Horario semanal
   const week = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
     dayOfWeek,
     startTime: "09:00",
@@ -176,7 +234,7 @@ async function main() {
     `status=${duplicate.status} body=${JSON.stringify(duplicate.data)}`,
   );
 
-  // ── Disponibilidad y reserva ───────────────────────────────────────────────
+  // Disponibilidad y reserva
   const date = tomorrowIso();
   const availability = await call(
     `/businesses/${businessId}/availability?date=${date}&serviceId=${service.id}`,
@@ -239,13 +297,14 @@ async function main() {
   });
   check("el cliente no puede confirmar su propia cita", clientCannotConfirm.status === 403, `status=${clientCannotConfirm.status}`);
 
-  // ── Eliminar una cuenta con citas ──────────────────────────────────────────
+  // Eliminar una cuenta con citas
   const firstEnd = new Date(booked.data?.endAt ?? 0).getTime();
   const freeSlots = slots.filter((candidate) => new Date(candidate.startAt).getTime() >= firstEnd);
   check("quedan horarios libres después de la primera cita", freeSlots.length > 0);
 
   const tempEmail = `temporal.${Date.now()}@melon.test`;
-  const tempToken = await ensureAccount("client", tempEmail, "Temporal");
+  const tempSession = await ensureAccount("client", tempEmail, "Temporal");
+  const tempToken = tempSession?.token;
   if (tempToken) {
     const tempBooking = await call("/appointments", {
       method: "POST",
