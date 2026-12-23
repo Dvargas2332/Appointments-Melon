@@ -1,3 +1,6 @@
+// jose is ESM-only; mock it so ts-jest can load the module.
+jest.mock("jose", () => ({ createRemoteJWKSet: jest.fn(), jwtVerify: jest.fn() }));
+
 import * as bcryptjs from "bcryptjs";
 import { AccountSecurityService } from "./account-security.service";
 import { AuthService } from "./auth.service";
