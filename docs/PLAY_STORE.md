@@ -18,21 +18,23 @@ Lista de lo que falta y lo que ya está listo. El objetivo es publicar **Android
 | Contenido de la app | **10/10 completado** (privacidad, acceso, anuncios, IARC, audiencia, safety, etc.) |
 | Ficha Predeterminada de Play Store | **Hecha**: textos ES-419 e inglés (en-IN), icono, gráfico y 4 capturas Android reales |
 | Categoría y contacto | Productividad; correo público ya guardado |
-| Datos de seguridad | **Completado**: 8 tipos de datos guardados; la declaración figura en Resumen de publicación pendiente de envío a revisión |
-| Envío de ficha y declaraciones a revisión | **Bloqueado por Play** hasta completar el perfil de comercio y los precios; “Enviar aplicación a revisión” está desactivado y muestra “completa los pasos necesarios en el panel de control” |
+| Datos de seguridad | **Completado**: 8 tipos de datos guardados y enviados a revisión |
+| Cuenta de comercio / perfil público | **Hecho con autorización del titular**: perfil de pagos existente vinculado. Nombre público Melon, giro Otros, correo de soporte `vargas.almengor@gmail.com`, descriptor de tarjeta `MELON` |
+| Configuración de la app | **13/13 pasos completados** en el panel de control |
+| Precio | **Gratis / Sin coste** guardado el 23 dic 2026; el AAB no tiene compras ni suscripciones activas |
+| Envío a revisión | **Hecho**: 16 cambios enviados a Google (“Cambios en revisión”); incluye ficha, contenido, seguridad de datos, precio y lanzamiento de prueba cerrada. La revisión suele tardar hasta 7 días |
 | Prueba interna | **Activa**: Melon 1.1.0 (1) publicado; lista `Equipo Melon - prueba interna` con 1 cuenta |
-| Prueba cerrada | Pendiente de habilitar el perfil público de comercio; después, publicar el AAB y reunir 12 testers |
+| Prueba cerrada Alpha | **Lanzamiento creado con el mismo AAB y enviado a revisión**: disponibles 178 países/regiones; lista `Equipo Melon - prueba cerrada` con 1 cuenta (el titular). Aún no cumple los 12 testers ni los 14 días |
 | AAB instalado y probado | **Hecho en emulador Android 15**: instalación con bundletool, login de negocio, agenda y datos reales de la API de producción |
 | Dispositivo Android físico | Pendiente de instalación por el usuario con el enlace de prueba interna |
 | Declaración de comerciante de la UE | Pendiente (aviso de Play, fecha límite feb 2027) |
 
 ### Lo que falta para publicar
 
-1. **Perfil público de comercio (lo exige Play antes de la prueba cerrada).** En Play Console se eligió el perfil de pagos existente de la cuenta, pero el formulario no se envió porque exige aceptar los Términos de Servicio de Google Payments con datos legales del titular: nombre público del comercio, tipo de producto, correo de atención al cliente y descriptor de tarjeta. No inventar esos datos.
-2. **Precio.** Después de guardar el perfil de comercio, abrir el paso de precios y elegir **Gratis**. El AAB no tiene compras ni suscripciones activas.
-3. **Prueba cerrada.** Crear el lanzamiento en el canal cerrado con el mismo AAB ya subido. Añadir una lista de correo con **12 cuentas de Google reales** que hayan aceptado la invitación y mantenerlas en la prueba, sin interrupción, durante **14 días**.
-4. **Producción.** Cuando se cumpla lo anterior, responder las preguntas de la solicitud de acceso a producción. No se debe solicitar antes de tiempo.
-5. **Correo de revisión / cuentas de prueba.** Están declaradas en Acceso a la app: `demo.negocio@melon.test` y `demo.cliente@melon.test`. La contraseña no se guarda en este documento ni en el repositorio.
+1. **Esperar la revisión de Google.** El 23 dic 2026 Play aceptó los 16 cambios y los pasó a “Cambios en revisión” tras las comprobaciones rápidas. No reenviar ni duplicar mientras esté en curso.
+2. **Testers de la prueba cerrada.** La lista cerrada solo contiene por ahora la cuenta del titular. Añadir en **Prueba cerrada → Alpha → Testers** un grupo o lista con **12 cuentas de Google reales** que acepten la invitación y se mantengan en la prueba sin interrupción durante **14 días**. El usuario indicó que todavía no dispone de esos 12 testers.
+3. **Producción.** Cuando se cumpla lo anterior, responder las preguntas de la solicitud de acceso a producción. No se debe solicitar antes de tiempo.
+4. **Correo de revisión / cuentas de prueba.** Están declaradas en Acceso a la app: `demo.negocio@melon.test` y `demo.cliente@melon.test`. La contraseña no se guarda en este documento ni en el repositorio.
 
 ### Recursos de la ficha
 
